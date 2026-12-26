@@ -1,0 +1,15 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+[[ $(uname -sm) == 'Linux x86_64' ]]
+export SOURCE_DATE_EPOCH=1704067200 CARGO_INCREMENTAL=0
+export RUSTFLAGS="--remap-path-prefix=$PWD=/src --remap-path-prefix=${CARGO_HOME:-$HOME/.cargo}=/cargo"
+cargo build --offline --locked --release --bin devcheck
+version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml)
+file=devcheck-$version-linux-x86_64
+mkdir -p dist
+install -m755 "${CARGO_TARGET_DIR:-target}/release/devcheck" "dist/$file"
+cd dist
+sha256sum "$file" > "$file.sha256"
+rustc -Vv > "$file.build"
+cat "$file.sha256"

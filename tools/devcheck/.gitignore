@@ -1,0 +1,9 @@
+/target
+/generated.txt
+/dist
+
+/.scratch/*/verification/
+
+# Local workstation diagnostics and session notes
+/GPU-REPORT.md
+/PROGRESS.md

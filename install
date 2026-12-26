@@ -1,0 +1,81 @@
+#!/usr/bin/env bash
+set -euo pipefail
+root=$(cd -- "$(dirname -- "$0")" && pwd -P)
+usage() {
+    cat <<'HELP'
+./install skills -f PROJECT [--replace]   Copy skills into PROJECT/.agents/skills
+./install devcheck                        Build and install in ~/.local/bin
+./install all -f PROJECT [--replace]      Do both
+
+-f, --folder accepts an existing directory relative to your current directory
+or an absolute path. --replace backs up conflicting skill directories first.
+HELP
+}
+case ${1:-} in
+    -h|--help) usage; exit 0 ;;
+    skills|devcheck|all) mode=$1; shift ;;
+    *) usage >&2; exit 2 ;;
+esac
+folder=
+replace=false
+while (($#)); do
+    case "$1" in
+        -f|--folder) folder=${2:?Missing project folder}; shift 2 ;;
+        --replace) replace=true; shift ;;
+        *) usage >&2; exit 2 ;;
+    esac
+done
+fail() { echo "$*" >&2; exit 1; }
+
+pending=()
+if [[ $mode != devcheck ]]; then
+    [[ -d $folder ]] || fail 'Use -f with an existing project directory.'
+    project=$(cd -- "$folder" && pwd -P)
+    target=$project/.agents/skills
+    for path in "$project/.agents" "$target"; do
+        [[ ! -L $path && ( ! -e $path || -d $path ) ]] || fail "Unsafe directory: $path"
+    done
+    for src in "$root"/skills/*/SKILL.md; do
+        dir=${src%/*}
+        name=${dir##*/}
+        dest=$target/$name
+        [[ ! -L $dest ]] || fail "Refusing to overwrite symlink: $dest"
+        if [[ -e $dest ]]; then
+            [[ -d $dest ]] || fail "Expected directory: $dest"
+            diff -qr --no-dereference "$dir" "$dest" >/dev/null && continue
+            $replace || fail "Different skill at $dest. Inspect it or rerun with --replace."
+        fi
+        pending+=("$name")
+    done
+elif [[ -n $folder || $replace == true ]]; then
+    fail 'Folder and replacement options apply only to skills.'
+fi
+
+if [[ $mode != skills ]]; then
+    (
+        cd "$root/tools/devcheck"
+        cargo fetch --locked
+        scripts/release
+        version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml)
+        scripts/install local "$version" dist
+        "$HOME/.local/bin/devcheck" --version
+        echo 'Installed in ~/.local/bin. Include that directory in PATH.'
+    )
+fi
+
+if [[ $mode != devcheck ]]; then
+    mkdir -p "$target"
+    backup=
+    for name in "${pending[@]}"; do
+        if [[ -d $target/$name ]]; then
+            if [[ -z $backup ]]; then
+                mkdir -p "$HOME/.local/state/ai-coding-tools"
+                backup=$(mktemp -d "$HOME/.local/state/ai-coding-tools/backup.XXXXXXXX")
+                echo "Previous skills saved in $backup"
+            fi
+            mv -- "$target/$name" "$backup/"
+        fi
+        cp -R -- "$root/skills/$name" "$target/"
+    done
+    echo "Skills ready in $target (${#pending[@]} updated)"
+fi

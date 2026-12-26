@@ -1,0 +1,1 @@
+{"goal":"Change the count with real input and a custom step","criteria":{"first":"First click yields one","step":"Adding five yields six"},"manual":["Start the demo and check the initial count is zero.","Click Increment and expect 1.","Replace Step with 5 and click Increment. Expect 6.","Enter 0 and click again. Expect no change."]}

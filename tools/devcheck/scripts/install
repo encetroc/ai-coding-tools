@@ -1,0 +1,67 @@
+#!/bin/bash
+# This script must come from an already trusted checkout.
+set -euo pipefail
+umask 077
+[[ $(uname -sm) == 'Linux x86_64' && $EUID -ne 0 ]]
+bin=$HOME/.local/bin
+mkdir -p "$bin"
+cdroot=$PWD
+tmp=$(mktemp -d "$bin/.devcheck.XXXXXXXX")
+trap 'rm -rf -- "$tmp"' EXIT
+activate() {
+    ln -s "$1" "$tmp/link"
+    mv -Tf "$tmp/link" "$bin/devcheck"
+}
+if [[ ${1:-} == rollback ]]; then
+    prev=$(readlink "$bin/devcheck.previous")
+    [[ $prev =~ ^devcheck-1\.[0-9]+\.[0-9]+-[a-f0-9]{64}$ && -x "$bin/$prev" ]]
+    activate "$prev"
+    exit
+fi
+version=${2:?use local|signed VERSION DIR_OR_HTTPS_BASE [trusted-allowed-signers]}
+[[ $version =~ ^1\.[0-9]+\.[0-9]+$ ]]
+file=devcheck-$version-linux-x86_64
+source_dir=${3:?missing source}
+case $source_dir in
+    https://*) [[ $1 == signed ]];;
+    *://*) exit 2;;
+    /*) ;;
+    *) source_dir=$cdroot/$source_dir;;
+esac
+fetch() {
+    if [[ $source_dir == https://* ]]; then
+        curl --proto '=https' --proto-redir '=https' -fsSL "$source_dir/$1" -o "$1"
+    else
+        cp -- "$source_dir/$1" "$1"
+    fi
+}
+case $1 in
+    signed) trust=$(realpath -e "${4:?trusted publisher list required}");;
+    local) ;;
+    *) exit 2;;
+esac
+cd "$tmp"
+fetch "$file.sha256"
+if [[ $1 == signed ]]; then
+    fetch "$file.sha256.sig"
+    ssh-keygen -Y verify -f "$trust" -I devcheck-release -n devcheck -s "$file.sha256.sig" < "$file.sha256"
+fi
+fetch "$file"
+sum=$(sha256sum "$file")
+[[ $(cat "$file.sha256") == "$sum" ]] || { echo "Checksum mismatch" >&2; exit 1; }
+chmod 755 "$file"
+[[ $(./"$file" --version) == "devcheck $version protocol 1 evidence 1" ]]
+target=devcheck-$version-${sum%% *}
+if [[ -L $bin/devcheck || -e $bin/devcheck ]]; then
+    old=$(readlink "$bin/devcheck" || true)
+    [[ $old =~ ^devcheck-1\.[0-9]+\.[0-9]+-[a-f0-9]{64}$ ]] || { echo "Unmanaged installation, refusing replacement" >&2; exit 1; }
+    [[ $old != "$target" ]] || { cmp "$file" "$bin/$target"; exit; }
+    ln -s "$old" previous
+    mv -Tf previous "$bin/devcheck.previous"
+fi
+if [[ -e $bin/$target || -L $bin/$target ]]; then
+    [[ ! -L $bin/$target ]] && cmp "$file" "$bin/$target" || exit 1
+else
+    mv "$file" "$bin/$target"
+fi
+activate "$target"
