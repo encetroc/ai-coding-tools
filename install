@@ -3,10 +3,12 @@ set -euo pipefail
 root=$(cd -- "$(dirname -- "$0")" && pwd -P)
 usage() {
     cat <<'HELP'
+./install skills -g [--replace]           Link skills into ~/.agents/skills
 ./install skills -f PROJECT [--replace]   Copy skills into PROJECT/.agents/skills
 ./install devcheck                        Build and install in ~/.local/bin
-./install all -f PROJECT [--replace]      Do both
+./install all (-g | -f PROJECT) [--replace]   Install skills and devcheck
 
+-g, --global links to this checkout. Keep it in place.
 -f, --folder accepts an existing directory relative to your current directory
 or an absolute path. --replace backs up conflicting skill directories first.
 HELP
@@ -17,9 +19,11 @@ case ${1:-} in
     *) usage >&2; exit 2 ;;
 esac
 folder=
+global=false
 replace=false
 while (($#)); do
     case "$1" in
+        -g|--global) global=true; shift ;;
         -f|--folder) folder=${2:?Missing project folder}; shift 2 ;;
         --replace) replace=true; shift ;;
         *) usage >&2; exit 2 ;;
@@ -29,7 +33,11 @@ fail() { echo "$*" >&2; exit 1; }
 
 pending=()
 if [[ $mode != devcheck ]]; then
-    [[ -d $folder ]] || fail 'Use -f with an existing project directory.'
+    if $global; then
+        [[ -z $folder ]] || fail 'Choose either --global or --folder.'
+        folder=${HOME:?Missing home directory}
+    fi
+    [[ -d $folder ]] || fail 'Use -g or -f with an existing project directory.'
     project=$(cd -- "$folder" && pwd -P)
     target=$project/.agents/skills
     for path in "$project/.agents" "$target"; do
@@ -39,16 +47,21 @@ if [[ $mode != devcheck ]]; then
         dir=${src%/*}
         name=${dir##*/}
         dest=$target/$name
+        if $global && [[ -L $dest && $dest -ef $dir ]]; then
+            continue
+        fi
         [[ ! -L $dest ]] || fail "Refusing to overwrite symlink: $dest"
         if [[ -e $dest ]]; then
             [[ -d $dest ]] || fail "Expected directory: $dest"
-            diff -qr --no-dereference "$dir" "$dest" >/dev/null && continue
-            $replace || fail "Different skill at $dest. Inspect it or rerun with --replace."
+            if ! $global && diff -qr --no-dereference "$dir" "$dest" >/dev/null; then
+                continue
+            fi
+            $replace || fail "Existing skill at $dest. Inspect it or rerun with --replace."
         fi
         pending+=("$name")
     done
-elif [[ -n $folder || $replace == true ]]; then
-    fail 'Folder and replacement options apply only to skills.'
+elif [[ $global == true || -n $folder || $replace == true ]]; then
+    fail 'Scope and replacement options apply only to skills.'
 fi
 
 if [[ $mode != skills ]]; then
@@ -75,7 +88,11 @@ if [[ $mode != devcheck ]]; then
             fi
             mv -- "$target/$name" "$backup/"
         fi
-        cp -R -- "$root/skills/$name" "$target/"
+        if $global; then
+            ln -sT -- "$root/skills/$name" "$target/$name"
+        else
+            cp -R -- "$root/skills/$name" "$target/"
+        fi
     done
     echo "Skills ready in $target (${#pending[@]} updated)"
 fi

@@ -1,19 +1,24 @@
 # AI coding tools
 
-Six project-local agent skills and [devcheck](tools/devcheck/README.md), a CLI for testing programs and GUIs and generating offline evidence. Install either independently.
+Six agent skills and [devcheck](tools/devcheck/README.md), a CLI for testing programs and GUIs and generating offline evidence. Install either independently.
 
-## Local install
+## Install for all projects
 
 ```sh
 git clone https://github.com/encetroc/ai-coding-tools.git
 cd ai-coding-tools
-./install skills -f ../your-project
-./install devcheck
+./install all -g
 ```
 
-Or run both with `./install all -f ../your-project`. Replace the example folder with an existing project. Relative paths start at your current directory. From inside a project, use `~/ai-coding-tools/install skills -f .` if you cloned into your home directory.
+Use `./install skills --global` for skills alone or `./install devcheck` for the CLI alone. Global installation creates one symlink per skill in `~/.agents/skills/`, shared by Codex and Antigravity CLI (agy) under the same home directory. Keep this trusted checkout in place. Edits and pulls change the linked skills immediately. Start a fresh agent session to pick up updates. Rebuild devcheck after changes to its source.
 
-**Skills** use Bash and standard Linux file utilities. The installer copies the six directories to `PROJECT/.agents/skills/`. No Rust, Bun or network connection is needed. Restart your agent session to discover the skills. These are ordinary project files that can be committed. Rerunning skips identical copies and stops on conflicts. Use `--replace` to back up differing directories under `~/.local/state/ai-coding-tools/` before replacing them. Unrelated skills stay in place.
+Existing skill directories require `--replace` to switch to links, even for identical copies. The installer backs them up first. It refuses to overwrite unrelated symlinks.
+
+## Install skills for one project
+
+Run `./install skills -f ../your-project` for independent copies, or install both with `./install all -f ../your-project`. Replace the example folder with an existing project. Relative paths start at your current directory. From inside a project, use `~/ai-coding-tools/install skills -f .` if you cloned into your home directory.
+
+**Skills** use Bash and standard Linux file utilities. In project mode the installer copies the six directories to `PROJECT/.agents/skills/`. No Rust, Bun or network connection is needed. Restart your agent session to discover the skills. These are ordinary project files that can be committed. Rerunning skips identical copies and stops on conflicts. Use `--replace` to back up differing directories under `~/.local/state/ai-coding-tools/` before replacing them. Unrelated skills stay in place.
 
 **Devcheck** builds from this checkout using Cargo and the lockfile. Use Ubuntu x86-64 or WSL2 with a Rust toolchain and native build tools. The first build may download dependencies. Run as your normal user. The CLI installs once per user in `~/.local/bin` and works across projects. An existing unmanaged binary is left alone.
 
@@ -61,6 +66,6 @@ CLI checks need no display. Use only a verified private display for GUI tests. T
 
 ## Local tests
 
-Run `bash tests/integration/verification.sh` for the standalone rehearsal. After building devcheck, run `bash tests/integration/verification.sh tools/devcheck` to exercise the CLI integration. Both use a disposable project and require Git and Python 3. They exercise installation and a sample ticket without invoking an agent.
+Run `bash tests/integration/global.sh` to test global links in a temporary home. Run `bash tests/integration/verification.sh` for the standalone rehearsal. After building devcheck, run `bash tests/integration/verification.sh tools/devcheck` to exercise the CLI integration. Both use a disposable project and require Git and Python 3. They exercise installation and a sample ticket without invoking an agent.
 
 Run `cargo test --locked --manifest-path tools/devcheck/Cargo.toml` for the Rust tests.
