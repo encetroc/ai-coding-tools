@@ -2,6 +2,8 @@
 
 Six agent skills and [devcheck](tools/devcheck/README.md), a CLI for testing programs and GUIs and generating offline evidence. Install either independently.
 
+For the CachyOS and niri migration, follow the [handover and live checks](CACHYOS-HANDOVER.md). The Wayland-only build is experimental.
+
 ## Install for all projects
 
 ```sh
@@ -61,7 +63,7 @@ Tickets move from **ready** to **verify** after agent checks pass. Run the manua
 
 ## Requirements and privacy
 
-CLI checks need no display. Use only a verified private display for GUI tests. The optional devcheck GUI workflow uses Xvfb, xauth and FFmpeg still capture on Ubuntu Linux. Keep secrets out of fixtures and reports. Never publish consumer work automatically. Research defaults to a note in chat. For private storage, save it somewhere the agent cannot read.
+CLI checks need no display. Use only a verified private display for GUI tests. The default Ubuntu GUI workflow uses Xvfb, xauth and FFmpeg still capture on Ubuntu Linux. Keep secrets out of fixtures and reports. Never publish consumer work automatically. Research defaults to a note in chat. For private storage, save it somewhere the agent cannot read.
 
 
 ## Local tests

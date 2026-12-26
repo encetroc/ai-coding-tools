@@ -17,6 +17,9 @@ use std::{
 mod desktop;
 mod report;
 mod setup;
+mod wayland;
+#[cfg(feature = "x11")]
+mod xvfb;
 type Args = [String];
 fn option_index(a: &Args, k: &str) -> Option<usize> {
     let mut i = positional(a);
@@ -101,6 +104,9 @@ fn atomic(p: &Path, data: impl AsRef<[u8]>) -> Result<()> {
 }
 fn line(s: &UnixStream) -> Result<V> {
     s.set_read_timeout(Some(Duration::from_secs(2)))?;
+    frame(s)
+}
+fn frame(s: impl Read) -> Result<V> {
     let mut b = String::new();
     BufReader::new(s.take(65537)).read_line(&mut b)?;
     ensure!(
@@ -168,7 +174,7 @@ struct Run {
     data: V,
     start: Instant,
     app: Option<Child>,
-    x: Option<desktop::Display>,
+    display: Option<Box<dyn desktop::Display>>,
     token: String,
     seq: u64,
     cap: V,
@@ -233,8 +239,21 @@ impl Run {
     fn launch(&mut self, a: &Args, argv: &Args) -> Result<V> {
         let interactive = a[0] == "start";
         let gui = has(a, "--gui") || (interactive && !has(a, "--cli"));
-        if gui {
-            self.x = Some(desktop::Display::new(&self.tmp)?)
+        let wayland = has(a, "--wayland") || (gui && !cfg!(feature = "x11"));
+        self.data["environment"]["display_backend"] = json!(if wayland {
+            "nested-niri"
+        } else if gui {
+            "xvfb"
+        } else {
+            "none"
+        });
+        if wayland {
+            self.display = Some(Box::new(wayland::Nested::new(&self.tmp)?));
+        } else if gui {
+            #[cfg(feature = "x11")]
+            {
+                self.display = Some(Box::new(xvfb::Xvfb::new(&self.tmp)?))
+            }
         }
         if let Some(file) = opt(a, "--ready-file") {
             ensure!(
@@ -252,6 +271,9 @@ impl Run {
             "XAUTHORITY",
             "WAYLAND_DISPLAY",
             "WAYLAND_SOCKET",
+            "NIRI_SOCKET",
+            "SWAYSOCK",
+            "I3SOCK",
             "XDG_RUNTIME_DIR",
             "DBUS_SESSION_BUS_ADDRESS",
             "PULSE_SERVER",
@@ -276,7 +298,7 @@ impl Run {
         ] {
             cmd.env(k, self.tmp.join("data"));
         }
-        if let Some(x) = &mut self.x {
+        if let Some(x) = &mut self.display {
             x.verify()?;
             x.bind(&mut cmd);
         }
@@ -353,7 +375,7 @@ impl Run {
                     {
                         break;
                     }
-                } else if let Some(x) = &self.x {
+                } else if let Some(x) = &self.display {
                     if x.visible()? {
                         break;
                     }
@@ -398,7 +420,7 @@ impl Run {
     fn alive(&mut self) -> Result<()> {
         ensure!(!stopped(), "interrupted");
         self.sample();
-        if let Some(x) = &mut self.x {
+        if let Some(x) = &mut self.display {
             x.check()?
         }
         Ok(())
@@ -472,7 +494,7 @@ impl Run {
             signal_group(c.id(), libc::SIGKILL);
             let _ = c.wait();
         }
-        self.x.take();
+        self.display.take();
     }
     fn complete(&mut self, a: &Args) -> Result<()> {
         self.sample();
@@ -518,7 +540,7 @@ fn new_run(id: &str) -> Result<Run> {
         data: V::Null,
         start: Instant::now(),
         app: None,
-        x: None,
+        display: None,
         token: random()?,
         seq: 0,
         cap: json!([]),
@@ -567,7 +589,7 @@ fn positional(a: &Args) -> usize {
 }
 fn arity(flag: &str) -> Result<usize> {
     Ok(match flag {
-        "--visual" | "--gui" | "--cli" | "--plain" | "--preview" | "--json" => 0,
+        "--wayland" | "--visual" | "--gui" | "--cli" | "--plain" | "--preview" | "--json" => 0,
         "--contains" => 2,
         "--app" | "--ticket" | "--out" | "--plan" | "--cwd" | "--timeout" | "--exit" | "--file"
         | "--ready-file" | "--idle" | "--max-ms" | "--max-startup" | "--max-kib" | "--max-cpu"
@@ -588,7 +610,7 @@ fn validate(a: &Args) -> Result<()> {
                 launch || k == "compare"
             }
             "--max-kib" | "--max-cpu" | "--cwd" => launch,
-            "--gui" => launch || matches!(k, "doctor" | "setup"),
+            "--wayland" | "--gui" => launch || matches!(k, "doctor" | "setup"),
             "--preview" => k == "setup",
             "--cli" | "--plain" | "--idle" | "--ready-file" | "--max-startup" => k == "start",
             "--exit" | "--contains" | "--file" => k == "run",
@@ -629,7 +651,11 @@ fn validate(a: &Args) -> Result<()> {
         safe(id)?;
     }
     ensure!(
-        !(has(a, "--cli") && has(a, "--gui")),
+        ["--cli", "--gui", "--wayland"]
+            .iter()
+            .filter(|k| has(a, k))
+            .count()
+            <= 1,
         "conflicting display modes"
     );
     ensure!(

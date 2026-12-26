@@ -1,7 +1,7 @@
-devcheck 1 · Ubuntu Linux
-  doctor [--gui] [--json]      setup [--gui] [--preview]
-  run [--exit N] [--file PATH] [--contains PATH TEXT] -- PROGRAM ARGS...
-  start [--cli] [--plain [--ready-file PATH]] [--idle SEC] -- PROGRAM ARGS...
+devcheck 1 · Linux
+  doctor [--gui|--wayland] [--json]      setup [--gui|--wayland] [--preview]
+  run [--gui|--wayland] [--exit N] [--file PATH] [--contains PATH TEXT] -- PROGRAM ARGS...
+  start [--cli|--gui|--wayland] [--plain [--ready-file PATH]] [--idle SEC] -- PROGRAM ARGS...
   sessions                     status | finish | stop | recover
   inspect [--scope ID]         get | click | invoke ID
   set | text | select | seek ID VALUE
@@ -13,3 +13,4 @@ devcheck 1 · Ubuntu Linux
 Use --session ID after action arguments. Run/start accept --cwd DIR and --timeout SEC.
 Run/start/compare accept --app NAME --ticket PATH --plan JSON_PATH --out DIR.
 See README.md and PROTOCOL.md for criteria, thresholds, installation and fixtures.
+Use --wayland for experimental visible nested niri. --gui uses Xvfb when compiled in, otherwise nested niri.

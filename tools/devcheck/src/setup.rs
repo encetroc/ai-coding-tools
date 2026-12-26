@@ -23,13 +23,33 @@ pub fn host() -> V {
             gpu[e.file_name().to_string_lossy().to_string()] = device(&e.path());
         }
     }
-    json!({"os":env::consts::OS,"arch":env::consts::ARCH,"distribution":fs::read_to_string("/etc/os-release").unwrap_or_default().lines().find(|l|l.starts_with("PRETTY_NAME=")),"package_manager":if present("apt-get"){"apt"}else{"unknown"},"gpu":gpu,"host_renderer":"unknown"})
+    let os_release = fs::read_to_string("/etc/os-release").unwrap_or_default();
+    let kernel = fs::read_to_string("/proc/sys/kernel/osrelease").unwrap_or_default();
+    let manager = if present("pacman") {
+        "pacman"
+    } else if present("apt-get") {
+        "apt"
+    } else {
+        "unknown"
+    };
+    json!({
+        "os": env::consts::OS,
+        "arch": env::consts::ARCH,
+        "distribution": os_release.lines().find(|l|l.starts_with("PRETTY_NAME=")),
+        "package_manager": manager,
+        "gpu": gpu,
+        "host_renderer": "unknown",
+        "wayland_display_set": env::var_os("WAYLAND_DISPLAY").is_some(),
+        "niri_socket_set": env::var_os("NIRI_SOCKET").is_some(),
+        "wsl": kernel.to_lowercase().contains("microsoft")
+    })
 }
 fn packages() -> Vec<(&'static str, &'static str)> {
     vec![("Xvfb", "xvfb"), ("ffmpeg", "ffmpeg"), ("xauth", "xauth")]
 }
-fn probe(gui: bool, v: &mut V) -> Result<()> {
-    let dir = runtime()?.join(random()?);
+fn probe(name: &str, v: &mut V) -> Result<()> {
+    // Leave room for niri’s IPC filename within sockaddr_un.sun_path.
+    let dir = runtime()?.join(&random()?[..20]);
     fs::create_dir(&dir)?;
     let result = (|| -> Result<()> {
         let mut c = owned(Command::new("/bin/true").env_clear())?;
@@ -41,8 +61,12 @@ fn probe(gui: bool, v: &mut V) -> Result<()> {
             fs::read_to_string(dir.join("report.html"))?.contains("Manual acceptance pending"),
             "report failed"
         );
-        if gui {
-            let mut x = desktop::Display::new(&dir)?;
+        if name == "wayland" {
+            wayland::Nested::new(&dir)?.probe(&dir, v)?;
+        }
+        #[cfg(feature = "x11")]
+        if name == "gui" {
+            let mut x = xvfb::Xvfb::new(&dir)?;
             x.probe(&dir)?;
             v["host_renderer"] = x.renderer();
         }
@@ -53,9 +77,20 @@ fn probe(gui: bool, v: &mut V) -> Result<()> {
     result
 }
 pub fn doctor(a: &Args) -> Result<V> {
-    let gui = has(a, "--gui");
-    let setup = a[0] == "setup";
     let mut v = host();
+    let wayland = has(a, "--wayland") || (has(a, "--gui") && !cfg!(feature = "x11"));
+    let gui = has(a, "--gui") && !wayland;
+    v["x11_compiled"] = json!(cfg!(feature = "x11"));
+    if wayland {
+        for name in ["niri", "wayland-info", "vulkaninfo", "pipewire", "pacman"] {
+            v["commands"][name] = json!(present(name));
+        }
+        v["packages"] = json!(["niri", "wayland-utils"]);
+        v["installation"] =
+            json!("manual. On CachyOS use sudo pacman -S --needed niri wayland-utils");
+        v["input"] = json!("physical click unsupported");
+    }
+    let setup = a[0] == "setup";
     v["cli"] = json!(env!("CARGO_PKG_VERSION"));
     v["protocol"] = json!(1);
     v["schema"] = json!(1);
@@ -94,32 +129,39 @@ pub fn doctor(a: &Args) -> Result<V> {
             )
         }
     }
-    for (k, _) in
-        packages()
-            .into_iter()
-            .chain([("python3", ""), ("cargo", ""), ("git", ""), ("sudo", "")])
-    {
-        v["commands"][k] = json!(if present(k) {
-            "present, untested"
-        } else {
+    if !wayland && cfg!(feature = "x11") {
+        for (k, _) in packages().into_iter().chain([
+            ("python3", ""),
+            ("cargo", ""),
+            ("git", ""),
+            ("sudo", ""),
+        ]) {
+            v["commands"][k] = json!(if present(k) {
+                "present, untested"
+            } else {
+                "missing"
+            })
+        }
+        v["x11grab"] = json!(if !present("ffmpeg") {
             "missing"
-        })
+        } else if Command::new("ffmpeg")
+            .arg("-devices")
+            .output()
+            .is_ok_and(|o| String::from_utf8_lossy(&o.stdout).contains("x11grab"))
+        {
+            "verified"
+        } else {
+            "blocked"
+        });
     }
-    v["x11grab"] = json!(if !present("ffmpeg") {
-        "missing"
-    } else if Command::new("ffmpeg")
-        .arg("-devices")
-        .output()
-        .is_ok_and(|o| String::from_utf8_lossy(&o.stdout).contains("x11grab"))
-    {
-        "verified"
-    } else {
-        "blocked"
-    });
-    for (name, enabled) in [("cli", true), ("gui", gui)] {
+    for (name, enabled) in [
+        ("cli", true),
+        ("gui", gui),
+        ("wayland", wayland && !has(a, "--preview")),
+    ] {
         v["checks"][name] = if !enabled {
             json!("not applicable")
-        } else if let Err(e) = probe(name == "gui", &mut v) {
+        } else if let Err(e) = probe(name, &mut v) {
             v["status"] = json!("failed");
             v["errors"][name] = json!(format!("{e:#}"));
             json!("blocked")
