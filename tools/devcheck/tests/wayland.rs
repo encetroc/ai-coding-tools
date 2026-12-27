@@ -27,7 +27,6 @@ fn preview_and_missing_parent() {
             .unwrap()
             .contains("WAYLAND_DISPLAY")
     );
-    #[cfg(not(feature = "x11"))]
     assert_eq!(
         check(&["doctor", "--gui"], 1)["checks"]["wayland"],
         "blocked"

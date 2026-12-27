@@ -38,7 +38,7 @@ assert len(images)==3
 old=(p/"report.html").read_bytes()
 dc("report",p)
 assert (p/"report.html").read_bytes()==old
-r=dc("compare",*images[:2],"--app","regression","--region","100,80,420,390",code=1)
+r=dc("compare",*images[:2],"--app","regression","--region","0,0,700,400",code=1)
 assert check(r)["steps"][0]["actual"]["changed"]>0
 print("regression",r/"report.html")
 v=dc("run","--previous",p,"--max-ms","5000","--contains","generated.txt","verified","--","python3","examples/generate.py")
@@ -46,13 +46,14 @@ assert any(e["status"]=="measurement" for e in check(v)["steps"])
 print("cli",v/"report.html")
 
 # Same application state, deliberately clipped control. Compare the button area only.
-subprocess.run(["devcheck","start","--app","layout","--","/usr/bin/python3","examples/demo.py","--clipped"],check=True)
+subprocess.run(["devcheck","start","--app","layout","--","/usr/bin/python3","examples/wayland_demo.py","--clipped"],check=True)
 try:
+    subprocess.run(["devcheck","wait","counter.increment","visible","true"],check=True)
     subprocess.run(["devcheck","expect","counter.value","equals","0"],check=True)
     subprocess.run(["devcheck","capture","Clipped increment label"],check=True)
 finally:
     clipped=dc("finish")
 new_image=next(clipped.glob("*.png"))
-visual=dc("compare",images[0],new_image,"--region","180,190,260,36","--ratio","0.01","--app","layout-regression",code=1)
-assert check(visual)["steps"][0]["actual"]["ratio"]>.01
+visual=dc("compare",images[0],new_image,"--region","0,100,700,120","--ratio","0.001","--app","layout-regression",code=1)
+assert check(visual)["steps"][0]["actual"]["ratio"]>.001
 print("layout regression",visual/"report.html")

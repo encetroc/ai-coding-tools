@@ -80,8 +80,9 @@ for key in ("version","seq"):
     v=dc("start","--cli","--","/usr/bin/python3","tests/bad.py",key,ok=False)
     assert "wrong protocol" in str(results(v))
 def gui():
-    return dc("start","--app","covered","--","/usr/bin/python3","examples/demo.py")
+    return dc("start","--app","covered","--","/usr/bin/python3","examples/wayland_demo.py")
 v=gui()
+dc("wait","counter.increment","visible","true")
 dc("invoke","counter.cover")
 assert "covered" in dc("click","counter.increment",ok=False)["error"]
 dc("expect","counter.value","equals","0")
@@ -91,20 +92,18 @@ dc("expect","counter.value","equals","1")
 dc("seek","counter.value","5",ok=False)
 dc("finish",ok=False)
 print("covered",v["report"])
-for failure in ("auth","display"):
-    v=gui()
-    p=runtime(v)
-    if failure=="auth":
-        (p/"authority").write_bytes(b"stale")
-    else:
-        pid=json.loads((p/"state").read_text())["pid"]
-        x,app=Path(f"/proc/{pid}/task/{pid}/children").read_text().split()
-        os.kill(int(x),signal.SIGTERM)
-    until(lambda:not p.exists())
-    assert results(v)["status"]=="failed"
+v=gui()
+p=runtime(v)
+pid=json.loads((p/"state").read_text())["pid"]
+children=[int(x) for x in Path(f"/proc/{pid}/task/{pid}/children").read_text().split()]
+niri=[c for c in children if Path(f"/proc/{c}/comm").read_text().strip()=="niri"]
+assert len(niri)==1
+os.kill(niri[0],signal.SIGTERM)
+until(lambda:not p.exists())
+assert results(v)["status"]=="failed"
 assert not dc("sessions")
 print("lifecycle passed")
-v=dc("start","--plain","--","/usr/bin/python3","examples/demo.py")
+v=dc("start","--plain","--","/usr/bin/python3","examples/wayland_demo.py")
 dc("capture","Plain mapped window")
 dc("finish")
 assert not runtime(v).exists()

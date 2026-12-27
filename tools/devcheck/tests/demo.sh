@@ -1,7 +1,8 @@
 #!/bin/bash
 set -eu
-devcheck start --app demo --ticket .scratch/demo/issues/01-counter.md --plan examples/plan.json -- /usr/bin/python3 examples/demo.py
+devcheck start --app demo --ticket .scratch/demo/issues/01-counter.md --plan examples/plan.json -- /usr/bin/python3 examples/wayland_demo.py
 trap 'devcheck stop || true' EXIT
+devcheck wait counter.increment visible true
 devcheck inspect --json
 devcheck capture "Initial state"
 devcheck click counter.increment

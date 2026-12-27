@@ -4,13 +4,7 @@ cd "$(dirname "$0")/.."
 [[ $(uname -sm) == 'Linux x86_64' ]]
 export SOURCE_DATE_EPOCH=1704067200 CARGO_INCREMENTAL=0
 export RUSTFLAGS="--remap-path-prefix=$PWD=/src --remap-path-prefix=${CARGO_HOME:-$HOME/.cargo}=/cargo"
-features=()
-case ${DEVCHECK_WAYLAND_ONLY:-0} in
-    0) ;;
-    1) features+=(--no-default-features) ;;
-    *) echo "DEVCHECK_WAYLAND_ONLY must be 0 or 1" >&2; exit 2 ;;
-esac
-cargo build --offline --locked --release --bin devcheck "${features[@]}"
+cargo build --offline --locked --release --bin devcheck
 version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml)
 file=devcheck-$version-linux-x86_64
 mkdir -p dist

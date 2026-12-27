@@ -1,6 +1,6 @@
 # devcheck 1.0.0
 
-One executable for local verification on Ubuntu Linux x86-64, including WSL2. CLI major 1, semantic protocol 1 and evidence schema 1 are independent compatibility checks. The CLI works independently. The [agent skills](../../skills/) are optional. Nothing here publishes evidence or accepts a ticket.
+One executable for local verification on Linux x86-64 (CachyOS / native Wayland with nested niri). CLI major 1, semantic protocol 1 and evidence schema 1 are independent compatibility checks. The CLI works independently. The [agent skills](../../skills/) are optional. Nothing here publishes evidence or accepts a ticket.
 
 ## Install from a trusted checkout
 
@@ -21,25 +21,22 @@ Expect `devcheck 1.x.y protocol 1 evidence 1`. Resolve PATH shadowing with `comm
 
 ## Native Wayland on CachyOS
 
-Follow the [CachyOS handover](../../CACHYOS-HANDOVER.md) for the first live run. Build with `cargo build --locked --no-default-features` or run `DEVCHECK_WAYLAND_ONLY=1 ./install devcheck` from the repository root for installation. This removes the X11 backend. In that build `--gui` and the default graphical start use nested niri.
+GUI sessions (`--gui`, `--wayland`, and default `devcheck start`) use a private nested `niri` compositor with its own runtime directory and config. X11/Xvfb has been retired. Build and install with `./install devcheck` from the repository root (or `scripts/release` + `scripts/install local 1.0.0 dist` inside `tools/devcheck`).
 
-Both builds accept `--wayland` on doctor, setup, run and start. It requires an active parent Wayland display and launches a visible nested compositor with its own runtime and config. Setup prints manual package guidance. Preview skips the live probe. Doctor uses wayland-info and verifies IPC and PNG capture. A missing compositor fails the check. The child receives a private Wayland display and no inherited X display or niri socket. Only trusted programs should run here.
+Requires an active parent Wayland display (`WAYLAND_DISPLAY`), `niri`, and `wayland-utils` (`wayland-info`). `devcheck setup --gui --preview` skips the live probe and prints manual `pacman` guidance. `devcheck doctor --gui` (or `--wayland`) opens a nested `niri` session, verifies `xdg_wm_base`, `wl_output`, `zwlr_virtual_pointer_manager_v1`, `zwp_virtual_keyboard_manager_v1`, niri IPC, output geometry, and PNG screenshot decoding. The child receives only the private nested Wayland display and no inherited `DISPLAY`, `XAUTHORITY`, `NIRI_SOCKET`, or `DBUS_SESSION_BUS_ADDRESS`.
 
-Use `devcheck start --wayland --plain -- PROGRAM` for a native application or omit `--plain` for a protocol-enabled one. Plain readiness checks whether niri lists a window. Capture records the nested screen. Semantic actions work through the existing protocol. Physical click is unavailable. The environment field display_backend records nested-niri, xvfb or none.
-
-## Legacy Ubuntu GUI checks
-
-In the default build review `devcheck setup --gui --preview`, then use `devcheck setup --gui`. The latter prints the missing subset of xvfb, xauth and ffmpeg before trying noninteractive sudo apt-get with no recommended packages. Only apt gets privileges. If blocked, have an authorized Ubuntu administrator install the printed packages, then retry as yourself. CLI checks continue. On healthy hosts there is no package transaction. Doctor never installs packages. Both commands test a child, JSON, HTML and cleanup. --gui also tests private X authentication, an XTEST button event and a known pixel captured via x11grab. No window manager required.
+Use `devcheck start --plain -- PROGRAM` for a native application or omit `--plain` for a protocol-enabled one. Plain readiness checks whether nested niri lists a window. Capture records the nested screen. Semantic actions work through protocol 1, and `click` injects private pointer events through `zwlr_virtual_pointer_v1` after verifying fresh geometry, scale, focus, and occlusion. The environment field `display_backend` records `nested-niri` or `none`.
 
 ## Try it
 
-Run from this directory. The generator needs only Python 3 and writes generated.txt in the working directory. The Tk example alone needs Ubuntu python3-tk. Use a disposable working tree. Each line launches a new CLI process. The ticket path supplies metadata and need not exist.
+Run from this directory. The generator needs only Python 3 and writes generated.txt in the working directory. The GTK 4 Wayland fixtures need `gtk4` and `python-gobject`. Use a disposable working tree. Each line launches a new CLI process. The ticket path supplies metadata and need not exist.
 
 ```sh
 devcheck doctor --json
-devcheck setup --gui
+devcheck setup --gui --preview
+devcheck doctor --gui
 devcheck run -- python3 examples/generate.py
-devcheck start --app demo --ticket .scratch/demo/issues/01-counter.md --plan examples/plan.json -- /usr/bin/python3 examples/demo.py
+devcheck start --app demo --ticket .scratch/demo/issues/01-counter.md --plan examples/plan.json -- /usr/bin/python3 examples/wayland_demo.py
 devcheck inspect --json
 devcheck capture "Initial state"
 devcheck click counter.increment

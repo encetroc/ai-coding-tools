@@ -18,8 +18,6 @@ mod desktop;
 mod report;
 mod setup;
 mod wayland;
-#[cfg(feature = "x11")]
-mod xvfb;
 type Args = [String];
 fn option_index(a: &Args, k: &str) -> Option<usize> {
     let mut i = positional(a);
@@ -145,15 +143,10 @@ fn stopped() -> bool {
     STOP.load(Ordering::Relaxed)
 }
 fn owned(cmd: &mut Command) -> Result<Child> {
-    let death_signal = if cmd.get_program() == "Xvfb" {
-        libc::SIGTERM
-    } else {
-        libc::SIGKILL
-    };
     let parent = std::process::id();
     unsafe {
         cmd.process_group(0).pre_exec(move || {
-            if libc::prctl(libc::PR_SET_PDEATHSIG, death_signal) != 0
+            if libc::prctl(libc::PR_SET_PDEATHSIG, libc::SIGKILL) != 0
                 || libc::getppid() != parent as i32
             {
                 return Err(std::io::Error::other("lost supervisor"));
@@ -239,21 +232,18 @@ impl Run {
     fn launch(&mut self, a: &Args, argv: &Args) -> Result<V> {
         let interactive = a[0] == "start";
         let gui = has(a, "--gui") || (interactive && !has(a, "--cli"));
-        let wayland = has(a, "--wayland") || (gui && !cfg!(feature = "x11"));
+        let wayland = has(a, "--wayland") || gui;
         self.data["environment"]["display_backend"] = json!(if wayland {
             "nested-niri"
-        } else if gui {
-            "xvfb"
         } else {
             "none"
         });
         if wayland {
-            self.display = Some(Box::new(wayland::Nested::new(&self.tmp)?));
-        } else if gui {
-            #[cfg(feature = "x11")]
-            {
-                self.display = Some(Box::new(xvfb::Xvfb::new(&self.tmp)?))
+            let nested = wayland::Nested::new(&self.tmp)?;
+            if let Ok(info) = nested.output_info() {
+                self.data["environment"]["output"] = info;
             }
+            self.display = Some(Box::new(nested));
         }
         if let Some(file) = opt(a, "--ready-file") {
             ensure!(

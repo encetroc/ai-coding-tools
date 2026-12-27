@@ -13,4 +13,4 @@ devcheck 1 · Linux
 Use --session ID after action arguments. Run/start accept --cwd DIR and --timeout SEC.
 Run/start/compare accept --app NAME --ticket PATH --plan JSON_PATH --out DIR.
 See README.md and PROTOCOL.md for criteria, thresholds, installation and fixtures.
-Use --wayland for experimental visible nested niri. --gui uses Xvfb when compiled in, otherwise nested niri.
+GUI sessions use visible nested niri (--gui or --wayland).

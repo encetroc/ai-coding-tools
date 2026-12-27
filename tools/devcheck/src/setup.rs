@@ -27,8 +27,6 @@ pub fn host() -> V {
     let kernel = fs::read_to_string("/proc/sys/kernel/osrelease").unwrap_or_default();
     let manager = if present("pacman") {
         "pacman"
-    } else if present("apt-get") {
-        "apt"
     } else {
         "unknown"
     };
@@ -43,9 +41,6 @@ pub fn host() -> V {
         "niri_socket_set": env::var_os("NIRI_SOCKET").is_some(),
         "wsl": kernel.to_lowercase().contains("microsoft")
     })
-}
-fn packages() -> Vec<(&'static str, &'static str)> {
-    vec![("Xvfb", "xvfb"), ("ffmpeg", "ffmpeg"), ("xauth", "xauth")]
 }
 fn probe(name: &str, v: &mut V) -> Result<()> {
     // Leave room for niri’s IPC filename within sockaddr_un.sun_path.
@@ -64,12 +59,6 @@ fn probe(name: &str, v: &mut V) -> Result<()> {
         if name == "wayland" {
             wayland::Nested::new(&dir)?.probe(&dir, v)?;
         }
-        #[cfg(feature = "x11")]
-        if name == "gui" {
-            let mut x = xvfb::Xvfb::new(&dir)?;
-            x.probe(&dir)?;
-            v["host_renderer"] = x.renderer();
-        }
         Ok(())
     })();
     fs::remove_dir_all(&dir)?;
@@ -78,9 +67,8 @@ fn probe(name: &str, v: &mut V) -> Result<()> {
 }
 pub fn doctor(a: &Args) -> Result<V> {
     let mut v = host();
-    let wayland = has(a, "--wayland") || (has(a, "--gui") && !cfg!(feature = "x11"));
-    let gui = has(a, "--gui") && !wayland;
-    v["x11_compiled"] = json!(cfg!(feature = "x11"));
+    let wayland = has(a, "--wayland") || has(a, "--gui");
+    v["x11_compiled"] = json!(false);
     if wayland {
         for name in ["niri", "wayland-info", "vulkaninfo", "pipewire", "pacman"] {
             v["commands"][name] = json!(present(name));
@@ -88,75 +76,14 @@ pub fn doctor(a: &Args) -> Result<V> {
         v["packages"] = json!(["niri", "wayland-utils"]);
         v["installation"] =
             json!("manual. On CachyOS use sudo pacman -S --needed niri wayland-utils");
-        v["input"] = json!("physical click unsupported");
+        v["input"] = json!("zwlr_virtual_pointer_v1 (requires verified nested niri)");
     }
-    let setup = a[0] == "setup";
     v["cli"] = json!(env!("CARGO_PKG_VERSION"));
     v["protocol"] = json!(1);
     v["schema"] = json!(1);
-    let missing: Vec<_> = packages()
-        .into_iter()
-        .filter(|(k, _)| !present(k))
-        .map(|(_, p)| p)
-        .collect();
-    if setup && gui && !missing.is_empty() {
-        eprintln!(
-            "Proposed Ubuntu install: sudo -n apt-get install -y --no-install-recommends {}",
-            missing.join(" ")
-        );
-        if !has(a, "--preview")
-            && uid() != 0
-            && fs::read_to_string("/etc/os-release")?
-                .lines()
-                .any(|l| l == "ID=ubuntu")
-            && Command::new("/usr/bin/sudo")
-                .args([
-                    "-n",
-                    "/usr/bin/apt-get",
-                    "install",
-                    "-y",
-                    "--no-install-recommends",
-                ])
-                .args(&missing)
-                .stdout(std::fs::File::options().write(true).open("/dev/stderr")?)
-                .status()
-                .is_ok_and(|s| s.success())
-        {
-            v["installation"] = json!("installed")
-        } else {
-            v["installation"] = json!(
-                "not installed. Review preview and authorize Ubuntu packages as a non-root user"
-            )
-        }
-    }
-    if !wayland && cfg!(feature = "x11") {
-        for (k, _) in packages().into_iter().chain([
-            ("python3", ""),
-            ("cargo", ""),
-            ("git", ""),
-            ("sudo", ""),
-        ]) {
-            v["commands"][k] = json!(if present(k) {
-                "present, untested"
-            } else {
-                "missing"
-            })
-        }
-        v["x11grab"] = json!(if !present("ffmpeg") {
-            "missing"
-        } else if Command::new("ffmpeg")
-            .arg("-devices")
-            .output()
-            .is_ok_and(|o| String::from_utf8_lossy(&o.stdout).contains("x11grab"))
-        {
-            "verified"
-        } else {
-            "blocked"
-        });
-    }
     for (name, enabled) in [
         ("cli", true),
-        ("gui", gui),
+        ("gui", false),
         ("wayland", wayland && !has(a, "--preview")),
     ] {
         v["checks"][name] = if !enabled {
@@ -168,11 +95,6 @@ pub fn doctor(a: &Args) -> Result<V> {
         } else {
             json!("verified")
         };
-    }
-    if v["checks"]["gui"] == "verified" {
-        for (k, _) in packages() {
-            v["commands"][k] = json!("verified")
-        }
     }
     Ok(v)
 }
