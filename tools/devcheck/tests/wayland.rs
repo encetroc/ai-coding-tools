@@ -38,9 +38,15 @@ fn no_ambiguous_routes() {
     for args in [
         ["start", "--cli", "--wayland"],
         ["setup", "--gui", "--wayland"],
+        ["start", "--wayland", "--headless"],
     ] {
         assert_eq!(check(&args, 2)["error"], "conflicting display modes");
     }
+    let headless_preview = check(&["setup", "--headless", "--preview"], 0);
+    assert_eq!(headless_preview["checks"]["headless"], "not applicable");
+    assert_eq!(headless_preview["commands"]["labwc"], false);
+    let headless_fail = check(&["doctor", "--headless"], 1);
+    assert_eq!(headless_fail["checks"]["headless"], "blocked");
 }
 
 #[test]

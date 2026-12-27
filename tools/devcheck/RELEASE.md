@@ -1,6 +1,6 @@
 # Linux release and trust
 
-Build on the recorded Ubuntu x86-64 toolchain with the checked-in lockfile. Run the README checks, retain dist/*.build and compare SHA-256 after rebuilding with `CARGO_TARGET_DIR=target/reproduce scripts/release`. Pin the OS, compiler, linker and dependency inputs when reproducing. The script normalizes source paths and builds offline. The build identifier is the version plus checksum. Never publish a modified artifact under an existing public version.
+Build on the recorded Linux x86-64 (CachyOS) toolchain with the checked-in lockfile. Run the README checks, retain dist/*.build and compare SHA-256 after rebuilding with `CARGO_TARGET_DIR=target/reproduce scripts/release`. Pin the OS, compiler, linker and dependency inputs when reproducing. The script normalizes source paths and builds offline. The build identifier is the version plus checksum. Never publish a modified artifact under an existing public version.
 
 Only an authorized release operator should sign the resulting single-file checksum manifest using a dedicated publisher key. The command template is
 

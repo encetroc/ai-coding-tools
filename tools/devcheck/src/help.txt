@@ -1,9 +1,9 @@
 devcheck 1 · Linux
-  doctor [--gui|--wayland] [--json]      setup [--gui|--wayland] [--preview]
-  run [--gui|--wayland] [--exit N] [--file PATH] [--contains PATH TEXT] -- PROGRAM ARGS...
-  start [--cli|--gui|--wayland] [--plain [--ready-file PATH]] [--idle SEC] -- PROGRAM ARGS...
+  doctor [--gui|--wayland|--headless] [--json]   setup [--gui|--wayland|--headless] [--preview]
+  run [--gui|--wayland|--headless] [--exit N] [--file PATH] [--contains PATH TEXT] -- PROGRAM ARGS...
+  start [--cli|--gui|--wayland|--headless] [--plain [--ready-file PATH]] [--idle SEC] -- PROGRAM ARGS...
   sessions                     status | finish | stop | recover
-  inspect [--scope ID]         get | click | invoke ID
+  inspect [--scope ID]         get | click | invoke ID         key SPEC
   set | text | select | seek ID VALUE
   expect | wait ID equals|visible|enabled|selected|focused|state VALUE
   capture CAPTION              note TEXT             skip REASON
@@ -13,4 +13,4 @@ devcheck 1 · Linux
 Use --session ID after action arguments. Run/start accept --cwd DIR and --timeout SEC.
 Run/start/compare accept --app NAME --ticket PATH --plan JSON_PATH --out DIR.
 See README.md and PROTOCOL.md for criteria, thresholds, installation and fixtures.
-GUI sessions use visible nested niri (--gui or --wayland).
+GUI sessions use visible nested niri (--gui or --wayland) or invisible headless labwc (--headless).

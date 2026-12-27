@@ -22,7 +22,7 @@ Run `./install skills -f ../your-project` for independent copies, or install bot
 
 **Skills** use Bash and standard Linux file utilities. In project mode the installer copies the six directories to `PROJECT/.agents/skills/`. No Rust, Bun or network connection is needed. Restart your agent session to discover the skills. These are ordinary project files that can be committed. Rerunning skips identical copies and stops on conflicts. Use `--replace` to back up differing directories under `~/.local/state/ai-coding-tools/` before replacing them. Unrelated skills stay in place.
 
-**Devcheck** builds from this checkout using Cargo and the lockfile. Use Ubuntu x86-64 or WSL2 with a Rust toolchain and native build tools. The first build may download dependencies. Run as your normal user. The CLI installs once per user in `~/.local/bin` and works across projects. An existing unmanaged binary is left alone.
+**Devcheck** builds from this checkout using Cargo and the lockfile. Use Linux x86-64 (CachyOS / Wayland with `niri` and `wayland-utils`) with a Rust toolchain and native build tools. The first build may download dependencies. Run as your normal user. The CLI installs once per user in `~/.local/bin` and works across projects. An existing unmanaged binary is left alone.
 
 ```sh
 export PATH="$HOME/.local/bin:$PATH"

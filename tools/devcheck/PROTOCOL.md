@@ -12,7 +12,7 @@ Exchange one LF-terminated UTF-8 JSON object each way per connection, maximum 65
 
 ```json
 {"version":1,"seq":1,"token":"EXAMPLE","op":"hello","id":"","value":null}
-{"version":1,"seq":1,"result":{"version":1,"capabilities":["inspect","get","invoke","set","text","select","seek"],"renderer":"software (Tk/Xvfb)"}}
+{"version":1,"seq":1,"result":{"version":1,"capabilities":["inspect","get","invoke","set","text","select","seek"],"renderer":{"name":"VulkanRenderer","api":"vulkan","class":"hardware","toolkit":"GTK4/Wayland"}}}
 {"version":1,"seq":2,"token":"EXAMPLE","op":"get","id":"counter.increment","value":null}
 {"version":1,"seq":2,"result":{"id":"counter.increment","parent":"counter","role":"button","name":"Increment","visible":true,"enabled":true,"focused":false,"selected":false,"window":4194358,"bounds":[187,193,246,31],"actions":["click","invoke"],"revision":0}}
 {"version":1,"seq":3,"token":"EXAMPLE","op":"seek","id":"counter.timeline","value":80}

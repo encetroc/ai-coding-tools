@@ -25,13 +25,14 @@ def results(v):
     return json.loads(Path(v["report"]).with_name("results.json").read_text())
 
 
-# 0. Verify doctor reports private virtual pointer + output info
+# 0. Verify doctor reports private virtual pointer + output info + host_renderer
 doc = dc("doctor", "--wayland")
 assert doc["checks"]["wayland"] == "verified"
 assert "zwlr_virtual_pointer_v1" in doc["input"], doc["input"]
 assert doc["output"]["compositor"] == "niri"
 assert doc["output"]["logical"]["width"] > 0
-print("doctor input & output verified:", doc["input"], doc["output"]["logical"])
+assert doc["host_renderer"]["api"] == "vulkan" and doc["host_renderer"]["devices"], doc["host_renderer"]
+print("doctor input, output & host_renderer verified:", doc["input"], doc["output"]["logical"])
 
 # 1. Port of tests/demo.sh (real clicks, move, set, text, select, seek, capture)
 v = dc("start", "--wayland", "--app", "demo-wl", "--plan", "examples/plan.json",
@@ -43,14 +44,18 @@ try:
     dc("capture", "Initial state")
     dc("click", "counter.increment")
     dc("expect", "counter.value", "equals", "1", "--criterion", "first")
+    dc("key", "space")
+    dc("wait", "counter.value", "equals", "2")
+    dc("key", "Return")
+    dc("wait", "counter.value", "equals", "3")
     dc("set", "counter.step", "5")
     dc("invoke", "counter.increment")
-    dc("expect", "counter.value", "equals", "6", "--criterion", "step")
+    dc("expect", "counter.value", "equals", "8", "--criterion", "step")
     dc("capture", "After changing the step")
     dc("note", "The updated count is readable at this window size.")
     dc("invoke", "counter.move")
     dc("click", "counter.increment")
-    dc("wait", "counter.value", "equals", "11")
+    dc("wait", "counter.value", "equals", "13")
     dc("text", "counter.step", "3")
     dc("select", "counter.pin", "true")
     dc("expect", "counter.pin", "selected", "true")

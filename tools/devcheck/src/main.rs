@@ -231,14 +231,23 @@ impl Run {
     }
     fn launch(&mut self, a: &Args, argv: &Args) -> Result<V> {
         let interactive = a[0] == "start";
-        let gui = has(a, "--gui") || (interactive && !has(a, "--cli"));
+        let headless = has(a, "--headless");
+        let gui = has(a, "--gui") || (interactive && !has(a, "--cli") && !headless);
         let wayland = has(a, "--wayland") || gui;
-        self.data["environment"]["display_backend"] = json!(if wayland {
+        self.data["environment"]["display_backend"] = json!(if headless {
+            "headless-labwc"
+        } else if wayland {
             "nested-niri"
         } else {
             "none"
         });
-        if wayland {
+        if headless {
+            let h = wayland::Headless::new(&self.tmp)?;
+            if let Ok(info) = h.output_info() {
+                self.data["environment"]["output"] = info;
+            }
+            self.display = Some(Box::new(h));
+        } else if wayland {
             let nested = wayland::Nested::new(&self.tmp)?;
             if let Ok(info) = nested.output_info() {
                 self.data["environment"]["output"] = info;
@@ -571,7 +580,7 @@ fn send(p: &Path, a: &Args) -> Result<V> {
 }
 fn positional(a: &Args) -> usize {
     match a[0].as_str() {
-        "report" | "capture" | "note" | "skip" | "get" | "invoke" | "click" => 2,
+        "report" | "capture" | "note" | "skip" | "get" | "invoke" | "click" | "key" => 2,
         "compare" | "set" | "text" | "select" | "seek" => 3,
         "wait" | "expect" => 4,
         _ => 1,
@@ -579,7 +588,8 @@ fn positional(a: &Args) -> usize {
 }
 fn arity(flag: &str) -> Result<usize> {
     Ok(match flag {
-        "--wayland" | "--visual" | "--gui" | "--cli" | "--plain" | "--preview" | "--json" => 0,
+        "--wayland" | "--headless" | "--visual" | "--gui" | "--cli" | "--plain" | "--preview"
+        | "--json" => 0,
         "--contains" => 2,
         "--app" | "--ticket" | "--out" | "--plan" | "--cwd" | "--timeout" | "--exit" | "--file"
         | "--ready-file" | "--idle" | "--max-ms" | "--max-startup" | "--max-kib" | "--max-cpu"
@@ -600,7 +610,7 @@ fn validate(a: &Args) -> Result<()> {
                 launch || k == "compare"
             }
             "--max-kib" | "--max-cpu" | "--cwd" => launch,
-            "--wayland" | "--gui" => launch || matches!(k, "doctor" | "setup"),
+            "--wayland" | "--headless" | "--gui" => launch || matches!(k, "doctor" | "setup"),
             "--preview" => k == "setup",
             "--cli" | "--plain" | "--idle" | "--ready-file" | "--max-startup" => k == "start",
             "--exit" | "--contains" | "--file" => k == "run",
@@ -617,6 +627,7 @@ fn validate(a: &Args) -> Result<()> {
                     | "skip"
                     | "capture"
                     | "click"
+                    | "key"
                     | "invoke"
                     | "set"
                     | "text"
@@ -641,7 +652,7 @@ fn validate(a: &Args) -> Result<()> {
         safe(id)?;
     }
     ensure!(
-        ["--cli", "--gui", "--wayland"]
+        ["--cli", "--gui", "--wayland", "--headless"]
             .iter()
             .filter(|k| has(a, k))
             .count()

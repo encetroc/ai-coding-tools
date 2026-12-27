@@ -5,6 +5,7 @@ pub trait Display {
     fn verify(&mut self) -> Result<()>;
     fn visible(&self) -> Result<bool>;
     fn click(&mut self, node: &V) -> Result<()>;
+    fn key(&mut self, spec: &str) -> Result<()>;
     fn capture(&mut self, path: &Path) -> Result<()>;
 }
 impl Run {
@@ -158,6 +159,15 @@ impl Run {
             "inspect" => {
                 status = "inspection";
                 self.rpc("inspect", opt(a, "--scope").unwrap_or(""), V::Null)?
+            }
+            "key" => {
+                status = "action";
+                let spec = arg(a, 1)?;
+                self.display
+                    .as_mut()
+                    .context("no private display")?
+                    .key(spec)?;
+                json!({"key": spec})
             }
             "get" | "expect" | "wait" | "click" | "invoke" | "set" | "text" | "select" | "seek" => {
                 if k == "get" {

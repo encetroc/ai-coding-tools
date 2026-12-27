@@ -4,7 +4,7 @@ One executable for local verification on Linux x86-64 (CachyOS / native Wayland 
 
 ## Install from a trusted checkout
 
-For this pre-release, use the reviewed local source. Build with Cargo and Rust 1.99.1 on Ubuntu 26.04 x86-64. The consumer binary uses glibc and libgcc. Only developers need Rust. Fetch locked dependencies once if the cache is cold.
+For this pre-release, use the reviewed local source. Build with Cargo and a current stable Rust toolchain on Linux x86-64 (CachyOS). The consumer binary uses glibc and libgcc. Only developers need Rust. Fetch locked dependencies once if the cache is cold.
 
 ```sh
 cd ~/ai-coding-tools/tools/devcheck
@@ -67,7 +67,7 @@ devcheck finish
 * Keep invoking from the same directory. `sessions` lists IDs. Append --session ID to status, actions, finish, stop or recover. Omit only with a single session. Inspect with --scope ID, get ID, click ID, invoke ID, set ID JSON, text ID STRING, select ID JSON or seek ID NUMBER. Wait polls a predicate, expect evaluates immediately. For a string containing digits pass a quoted JSON string, e.g. `devcheck expect counter.step equals '"5"'`. Use `note "observation"` and `skip "reason"` while active.
 * Finish stops the child group, finalizes both outputs and removes private state. Stop records interruption. Default idle expiry is 600 seconds, set --idle SECONDS at start. Early exit, signal, credential loss and timeouts fail the run. After an uncatchable supervisor kill use `devcheck recover --session ID` to finalize saved events and remove stale state. Recovery refuses a live PID. A lost display or blocked local sockets require a Linux environment permitting Unix sockets and the chosen compositor or X server. Never point at the user's desktop.
 * Except help and version, stdout is JSON. Startup returns session, report, metrics and status. Actions return JSON nodes, arrays, values or an error string under error. Exit 0 means the request succeeded, 1 indicates failed run status and 2 indicates a request or usage error. An action failure persists through later successful checks. Read results.json for failed steps, including failed launches. A supervisor can finish automatically before another request. Inspect its previously returned directory.
-* Runtime directories are 0700 under /tmp, scoped by UID and workspace device/inode. The app gets disposable HOME, XDG and temp paths. Inherited session bus and display routes are removed. In the Xvfb backend a random local X display uses private cookie authentication, no TCP, and server PID checks. Session control uses Unix peer credentials. Run only trusted software. Display isolation provides no filesystem, network or code sandbox. Application files in the working directory persist. Keep the executable in the foreground. Detached descendants that deliberately escape process groups are outside lifecycle guarantees.
+* Runtime directories are 0700 under /tmp, scoped by UID and workspace device/inode. The app gets disposable HOME, XDG and temp paths. Inherited session bus and display routes are removed. Nested Wayland runs inside a private compositor with Unix peer-credential checks. Session control uses Unix peer credentials. Run only trusted software. Display isolation provides no filesystem, network or code sandbox. Application files in the working directory persist. Keep the executable in the foreground. Detached descendants that deliberately escape process groups are outside lifecycle guarantees.
 * Delete only reviewed, completed run directories to discard evidence. Remove managed symlinks and their versioned files under ~/.local/bin if uninstalling. Do not remove other sessions or existing tools.
 
 ## Evidence and comparisons
@@ -100,7 +100,7 @@ Choose the baseline explicitly. PNG dimensions must match. Region uses physical 
 
 Elapsed milliseconds include setup, launch and interactive time through finalization request, excluding teardown and report writing. Startup milliseconds cover spawn to readiness for start. --max-ms, --max-startup, --max-cpu and --max-kib set inclusive limits. --previous RUN_DIRECTORY shows previous and current metrics together. Linux /proc samples the direct child around every 10 ms for run, 20 ms while idle in start and around actions. CPU is cumulative user plus system ticks in milliseconds, peak memory is observed VmHWM in KiB. Short-lived processes may have missing or underestimated samples. Missing threshold data fails. No build time is inferred and no frame rates are estimated.
 
-Doctor reports device access separately from optional private-display glxinfo -B. The app declares its own renderer in hello. Treat unknown or software results as unavailable hardware evidence. Zero project tests are a coverage gap even with a working runner.
+Doctor reports device access and host Vulkan adapters via `vulkaninfo --summary` separately from the app's own renderer declared in `hello`. Treat unknown or software results as unavailable hardware evidence. Zero project tests are a coverage gap even with a working runner.
 
 ## Recheck
 
@@ -114,4 +114,4 @@ bash tests/bootstrap.sh
 bash tests/live.sh
 ```
 
-Use a dedicated checkout with no active sessions. Bootstrap uses disposable SSH keys and HOME. Live tests require Ubuntu Python with Tk and working Xvfb, xauth and FFmpeg. They deliberately generate failures, interrupt owned processes and validate reports offline.
+Use a dedicated checkout with no active sessions. Bootstrap uses disposable SSH keys and HOME. Live tests require `niri`, `wayland-utils`, `gtk4`, and `python-gobject` inside a Wayland session. They deliberately generate failures, interrupt owned processes and validate reports offline.

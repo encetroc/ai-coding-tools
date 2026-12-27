@@ -5,6 +5,9 @@ import subprocess
 import sys
 import time
 
+import gi
+
+gi.require_version("GdkPixbuf", "2.0")
 from gi.repository import GdkPixbuf
 
 binary = sys.argv[1] if len(sys.argv) > 1 else "devcheck"
