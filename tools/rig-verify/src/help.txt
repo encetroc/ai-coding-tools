@@ -1,0 +1,16 @@
+rig-verify 1 · Linux
+  doctor [--desktop|--gui|--wayland|--headless] [--preview] [--json]
+  run [--desktop|--gui|--wayland|--headless] [--exit N] [--file PATH] [--contains PATH TEXT] -- PROGRAM ARGS...
+  start [--cli|--desktop|--gui|--wayland|--headless] [--plain [--ready-file PATH]] [--idle SEC] -- PROGRAM ARGS...
+  sessions                     status | finish | stop | recover
+  inspect [--scope ID]         get | click | invoke ID         key SPEC
+  set | text | select | seek ID VALUE
+  expect | wait ID equals|visible|enabled|selected|focused|state VALUE
+  capture CAPTION              note TEXT             skip REASON
+  compare BASE.png NEW.png [--region X,Y,W,H] [--tolerance N] [--ratio FRACTION] [--ignore X,Y,W,H]
+  compare BASE_RUN NEW_RUN --visual   Match unique capture captions, same options above
+  report RUN_DIRECTORY
+Use --session ID after action arguments. Run/start accept --cwd DIR and --timeout SEC.
+Run/start/compare accept --app NAME --ticket PATH --plan JSON_PATH --out DIR.
+See README.md and PROTOCOL.md for criteria, thresholds, installation and fixtures.
+Desktop GUI sessions use visible nested niri (--desktop / --gui / --wayland) or invisible headless labwc (--headless).

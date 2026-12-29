@@ -1,0 +1,10 @@
+[package]
+name = "rig"
+version = "0.1.0"
+edition = "2024"
+description = "Toolchain utility CLI for rig (skills, doctor, and planned workspace workflows)"
+
+[dependencies]
+anyhow = "1"
+serde_json = "1"
+rig-verify = { path = "../rig-verify" }

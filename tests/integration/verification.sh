@@ -41,12 +41,12 @@ test -f "$template"
 if [[ -n $tools ]]; then
 "$tools/scripts/install" local 1.0.0 "$tools/dist"
 export PATH=$HOME/.local/bin:$PATH
-devcheck --version | grep 'devcheck 1\..* protocol 1 evidence 1'
-devcheck doctor --preview --json
-devcheck doctor --preview
+rig-verify --version | grep 'rig-verify 1\..* protocol 1 evidence 1'
+rig-verify doctor --preview --json
+rig-verify doctor --preview
 else
     export PATH=/usr/bin:/bin
-    if command -v devcheck; then echo 'Expected a clean PATH' >&2; exit 1; fi
+    if command -v rig-verify; then echo 'Expected a clean PATH' >&2; exit 1; fi
 fi
 mkdir -p .scratch/generator/issues
 cat >>AGENTS.md <<'TXT'
@@ -84,7 +84,7 @@ python3 -m unittest
 python3 -m compileall -q generate.py
 rm generated.txt
 if [[ -n $tools ]]; then
-devcheck run --app generator --ticket "$ticket" --contains generated.txt verified -- python3 generate.py >summary
+rig-verify run --app generator --ticket "$ticket" --contains generated.txt verified -- python3 generate.py >summary
 report=$(python3 -c 'import json;print(json.load(open("summary"))["report"])')
 grep -q 'Manual acceptance pending' "$report"
 test -s "$(dirname "$report")/results.json"

@@ -3,10 +3,10 @@ set -euo pipefail
 root=$(cd -- "$(dirname -- "$0")" && pwd -P)
 usage() {
     cat <<'HELP'
-./install skills -g [--replace]           Link skills into ~/.agents/skills
-./install skills -f PROJECT [--replace]   Copy skills into PROJECT/.agents/skills
-./install devcheck                        Build and install in ~/.local/bin
-./install all (-g | -f PROJECT) [--replace]   Install skills and devcheck
+./install skills -g [--replace]                 Link skills into ~/.agents/skills
+./install skills -f PROJECT [--replace]         Copy skills into PROJECT/.agents/skills
+./install tools                                 Build and install rig & rig-verify in ~/.local/bin
+./install all (-g | -f PROJECT) [--replace]     Install skills, rig, and rig-verify
 
 -g, --global links to this checkout. Keep it in place.
 -f, --folder accepts an existing directory relative to your current directory
@@ -15,7 +15,7 @@ HELP
 }
 case ${1:-} in
     -h|--help) usage; exit 0 ;;
-    skills|devcheck|all) mode=$1; shift ;;
+    skills|tools|rig|rig-verify|all) mode=$1; shift ;;
     *) usage >&2; exit 2 ;;
 esac
 folder=
@@ -31,8 +31,16 @@ while (($#)); do
 done
 fail() { echo "$*" >&2; exit 1; }
 
+want_skills=false
+want_tools=false
+case $mode in
+    skills) want_skills=true ;;
+    tools|rig|rig-verify) want_tools=true ;;
+    all) want_skills=true; want_tools=true ;;
+esac
+
 pending=()
-if [[ $mode != devcheck ]]; then
+if $want_skills; then
     if $global; then
         [[ -z $folder ]] || fail 'Choose either --global or --folder.'
         folder=${HOME:?Missing home directory}
@@ -64,19 +72,32 @@ elif [[ $global == true || -n $folder || $replace == true ]]; then
     fail 'Scope and replacement options apply only to skills.'
 fi
 
-if [[ $mode != skills ]]; then
+if $want_tools; then
     (
-        cd "$root/tools/devcheck"
-        cargo fetch --locked
+        cd "$root/tools"
+        if ! cargo build --offline --locked --release --bin rig >/dev/null 2>&1; then
+            cargo fetch --locked
+            cargo build --locked --release --bin rig
+        fi
+        mkdir -p "$HOME/.local/bin" "$HOME/.local/state/ai-coding-tools"
+        printf '%s\n' "$root" > "$HOME/.local/state/ai-coding-tools/source"
+        target_dir=${CARGO_TARGET_DIR:-$root/tools/target}
+        tmp_rig=$(mktemp "$HOME/.local/bin/.rig.XXXXXXXX")
+        install -m755 "$target_dir/release/rig" "$tmp_rig"
+        mv -f "$tmp_rig" "$HOME/.local/bin/rig"
+
+        cd "$root/tools/rig-verify"
         scripts/release
         version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml)
         scripts/install local "$version" dist
-        "$HOME/.local/bin/devcheck" --version
-        echo 'Installed in ~/.local/bin. Include that directory in PATH.'
+
+        "$HOME/.local/bin/rig" --version
+        "$HOME/.local/bin/rig-verify" --version
+        echo 'Installed rig and rig-verify in ~/.local/bin. Include that directory in PATH.'
     )
 fi
 
-if [[ $mode != devcheck ]]; then
+if $want_skills; then
     mkdir -p "$target"
     backup=
     for name in "${pending[@]}"; do

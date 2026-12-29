@@ -1,6 +1,12 @@
-# AI coding tools
+# AI coding tools (`rig`)
 
-Six agent skills and [devcheck](tools/devcheck/README.md), a CLI for testing programs and GUIs and generating offline evidence. Install either independently.
+Six agent skills and the `rig` Rust verification & toolchain workspace ([rig](tools/rig/), [rig-verify](tools/rig-verify/README.md), and [rig-bridge](tools/rig-bridge/)), starting with the semantic `desktop` stack (Rust + Wayland + `egui`/`eframe`). Install skills and binaries together or independently.
+
+## Architecture (`tools/` workspace)
+
+- **`rig`** (`tools/rig/`): Toolchain utility CLI owning system diagnostics (`rig doctor`), skill installation (`rig skills`), and top-level entry points for upcoming `new`, `update`, `migrate`, and `studio` commands.
+- **`rig-verify`** (`tools/rig-verify/`): Standalone Linux verification **client** CLI organized into `core` (session lifecycle, protocol 1 client, assertions, offline reports, visual diffs) and stack backends (starting with `desktop`: nested `niri` / headless `labwc`).
+- **`rig-bridge`** (`tools/rig-bridge/`): Reusable app-side verification **server** library crate organized into `core` (zero GUI dependencies, no-op unless test env vars are set) and feature-gated semantic stack adapters (starting with `--features desktop` for `egui`/`eframe`).
 
 ## Install for all projects
 
@@ -10,33 +16,36 @@ cd ai-coding-tools
 ./install all -g
 ```
 
-Use `./install skills --global` for skills alone or `./install devcheck` for the CLI alone. Global installation creates one symlink per skill in `~/.agents/skills/`, shared by Codex and Antigravity CLI (agy) under the same home directory. Keep this trusted checkout in place. Edits and pulls change the linked skills immediately. Start a fresh agent session to pick up updates. Rebuild devcheck after changes to its source.
+Use `./install skills --global` for skills alone or `./install tools` for `rig` and `rig-verify` alone. Global installation creates one symlink per skill in `~/.agents/skills/`, shared by Codex and Antigravity CLI (agy) under the same home directory. Keep this trusted checkout in place. Edits and pulls change the linked skills immediately. Start a fresh agent session to pick up updates. Rebuild `rig` and `rig-verify` after changes to their source.
 
 Existing skill directories require `--replace` to switch to links, even for identical copies. The installer backs them up first. It refuses to overwrite unrelated symlinks.
 
 ## Install skills for one project
 
-Run `./install skills -f ../your-project` for independent copies, or install both with `./install all -f ../your-project`. Replace the example folder with an existing project. Relative paths start at your current directory. From inside a project, use `~/ai-coding-tools/install skills -f .` if you cloned into your home directory.
+Run `./install skills -f ../your-project` (or `rig skills -f ../your-project` once `rig` is installed) for independent copies, or install everything with `./install all -f ../your-project`. Replace the example folder with an existing project. Relative paths start at your current directory. From inside a project, use `~/ai-coding-tools/install skills -f .` if you cloned into your home directory.
 
-**Skills** use Bash and standard Linux file utilities. In project mode the installer copies the six directories to `PROJECT/.agents/skills/`. No Rust, Bun or network connection is needed. Restart your agent session to discover the skills. These are ordinary project files that can be committed. Rerunning skips identical copies and stops on conflicts. Use `--replace` to back up differing directories under `~/.local/state/ai-coding-tools/` before replacing them. Unrelated skills stay in place.
+**Skills** use Bash and standard Linux file utilities (or `rig skills`). In project mode the installer copies the six directories to `PROJECT/.agents/skills/`. No Rust, Bun or network connection is needed for `./install skills`. Restart your agent session to discover the skills. These are ordinary project files that can be committed. Rerunning skips identical copies and stops on conflicts. Use `--replace` to back up differing directories under `~/.local/state/ai-coding-tools/` before replacing them. Unrelated skills stay in place.
 
-**Devcheck** builds from this checkout using Cargo and the lockfile. Use Linux x86-64 (CachyOS / Wayland with `niri` or `labwc` and `wayland-utils`) with a Rust toolchain and native build tools. The first build may download dependencies. Run as your normal user. The CLI installs once per user in `~/.local/bin` and works across projects. An existing unmanaged binary is left alone.
+**`rig` & `rig-verify`** build from the unified `tools/` Cargo workspace using Cargo and `tools/Cargo.lock`. Use Linux x86-64 (CachyOS / Wayland with `niri` or `labwc` and `wayland-utils`) with a Rust toolchain and native build tools. The first build may download dependencies. Run as your normal user. Both binaries install once per user in `~/.local/bin` and work across projects.
 
 ```sh
 export PATH="$HOME/.local/bin:$PATH"
-devcheck doctor
-devcheck doctor --preview
+rig --version
+rig-verify --version
+rig doctor
+rig doctor --preview
 ```
 
-`devcheck doctor` checks all capabilities (CLI, visible nested `niri`, headless `labwc`, and GPU/Vulkan) and prints a checklist with `pacman` commands for anything missing. Pass `--json` for machine-readable output. See [devcheck](tools/devcheck/README.md) for private display setup, visual regression tests and reports. To update, pull changes and repeat the desired install command.
+`rig doctor` checks all capabilities (CLI, visible nested `niri`, headless `labwc`, GPU/Vulkan, and skill status) and prints a checklist with `pacman` commands for anything missing. Pass `--json` for machine-readable output or `--desktop` / `--wayland` / `--headless` to check a specific backend. See [rig-verify](tools/rig-verify/README.md) for private display setup, visual regression tests and reports. To update, pull changes and repeat the desired install command.
+
 ## Verification
 
 | Available tools | Behavior | Local evidence |
 | --- | --- | --- |
 | Project tools only | Run tests and exercise the real target where possible. Record expected and observed results per criterion. | [Markdown report](skills/implement/references/report.md) |
-| Compatible devcheck | Also run supported CLI assertions, isolated GUI interactions and captioned captures. | Offline report.html, results.json and assets |
+| Compatible `rig-verify` | Also run supported CLI assertions, isolated GUI interactions and captioned captures. | Offline `report.html`, `results.json` and assets |
 
-Setup and implementation detect devcheck on PATH or in ~/.local/bin. Install it separately if desired. Compatible versions use CLI 1.x, protocol 1 and evidence 1. If capabilities are missing, the agent continues with available checks and records gaps. Missing required evidence keeps the ticket ready. Both modes leave manual acceptance to you.
+Setup and implementation detect the verification client on PATH or in `~/.local/bin`. Compatible versions use CLI 1.x, protocol 1 and evidence 1. If capabilities are missing, the agent continues with available checks and records gaps. Missing required evidence keeps the ticket ready. Both modes leave manual acceptance to you.
 
 ## Workflow
 
@@ -61,11 +70,13 @@ Tickets move from **ready** to **verify** after agent checks pass. Run the manua
 
 ## Requirements and privacy
 
-CLI checks need no display. Use only a verified private display for GUI tests. The default GUI workflow uses a private nested niri Wayland session (with `wayland-utils`, `zwlr_virtual_pointer_v1`, and niri IPC screenshot capture). Keep secrets out of fixtures and reports. Never publish consumer work automatically. Research defaults to a note in chat. For private storage, save it somewhere the agent cannot read.
-
+CLI checks need no display. Use only a verified private display for GUI tests. The default `desktop` GUI workflow uses a private nested `niri` Wayland session (with `wayland-utils`, `zwlr_virtual_pointer_v1`, and `niri` IPC screenshot capture) or headless `labwc`. Keep secrets out of fixtures and reports. Never publish consumer work automatically. Research defaults to a note in chat. For private storage, save it somewhere the agent cannot read.
 
 ## Local tests
 
-Run `bash tests/integration/global.sh` to test global links in a temporary home. Run `bash tests/integration/verification.sh` for the standalone rehearsal. After building devcheck, run `bash tests/integration/verification.sh tools/devcheck` to exercise the CLI integration. Both use a disposable project and require Git and Python 3. They exercise installation and a sample ticket without invoking an agent.
+Run `bash tests/check-all.sh` from the repository root to execute the full workspace checks (`cargo fmt`, `cargo clippy`, `cargo test --all-features`, `rig-bridge` feature dependency checks, reproducible `rig-verify` release build, bootstrap install, integration tests, and Wayland/headless `egui-demo` suites).
 
-Run `cargo test --locked --manifest-path tools/devcheck/Cargo.toml` for the Rust tests.
+You can also run subsets directly:
+- `cargo test --locked --all-features --manifest-path tools/Cargo.toml`
+- `bash tests/integration/global.sh`
+- `bash tests/integration/verification.sh tools/rig-verify`

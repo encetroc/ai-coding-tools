@@ -12,7 +12,7 @@ reject() {
     if "$root/install" "$@"; then echo "Unexpected success: $*" >&2; exit 1; fi
 }
 reject skills -g -f .
-reject devcheck --global
+reject tools --global
 reject skills -g
 test ! -e "$target/implement"
 "$root/install" skills --global --replace
