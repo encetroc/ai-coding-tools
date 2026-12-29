@@ -80,7 +80,7 @@ for key in ("version","seq"):
     v=dc("start","--cli","--","/usr/bin/python3","tests/bad.py",key,ok=False)
     assert "wrong protocol" in str(results(v))
 def gui():
-    return dc("start","--app","covered","--","/usr/bin/python3","examples/wayland_demo.py")
+    return dc("start","--app","covered","--","fixtures/egui-demo/target/debug/egui-demo")
 v=gui()
 dc("wait","counter.increment","visible","true")
 dc("invoke","counter.cover")
@@ -103,7 +103,7 @@ until(lambda:not p.exists())
 assert results(v)["status"]=="failed"
 assert not dc("sessions")
 print("lifecycle passed")
-v=dc("start","--plain","--","/usr/bin/python3","examples/wayland_demo.py")
+v=dc("start","--plain","--","fixtures/egui-demo/target/debug/egui-demo")
 dc("capture","Plain mapped window")
 dc("finish")
 assert not runtime(v).exists()

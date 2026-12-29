@@ -2,8 +2,6 @@
 
 Six agent skills and [devcheck](tools/devcheck/README.md), a CLI for testing programs and GUIs and generating offline evidence. Install either independently.
 
-For the CachyOS and niri migration, follow the [handover and live checks](CACHYOS-HANDOVER.md). The Wayland-only build is experimental.
-
 ## Install for all projects
 
 ```sh
@@ -22,15 +20,15 @@ Run `./install skills -f ../your-project` for independent copies, or install bot
 
 **Skills** use Bash and standard Linux file utilities. In project mode the installer copies the six directories to `PROJECT/.agents/skills/`. No Rust, Bun or network connection is needed. Restart your agent session to discover the skills. These are ordinary project files that can be committed. Rerunning skips identical copies and stops on conflicts. Use `--replace` to back up differing directories under `~/.local/state/ai-coding-tools/` before replacing them. Unrelated skills stay in place.
 
-**Devcheck** builds from this checkout using Cargo and the lockfile. Use Linux x86-64 (CachyOS / Wayland with `niri` and `wayland-utils`) with a Rust toolchain and native build tools. The first build may download dependencies. Run as your normal user. The CLI installs once per user in `~/.local/bin` and works across projects. An existing unmanaged binary is left alone.
+**Devcheck** builds from this checkout using Cargo and the lockfile. Use Linux x86-64 (CachyOS / Wayland with `niri` or `labwc` and `wayland-utils`) with a Rust toolchain and native build tools. The first build may download dependencies. Run as your normal user. The CLI installs once per user in `~/.local/bin` and works across projects. An existing unmanaged binary is left alone.
 
 ```sh
 export PATH="$HOME/.local/bin:$PATH"
-devcheck doctor --json
-devcheck setup --gui --preview
+devcheck doctor
+devcheck doctor --preview
 ```
 
-The GUI preview lists missing dependencies. See [devcheck](tools/devcheck/README.md) for private display setup, visual regression tests and reports. To update, pull changes and repeat the desired install command.
+`devcheck doctor` checks all capabilities (CLI, visible nested `niri`, headless `labwc`, and GPU/Vulkan) and prints a checklist with `pacman` commands for anything missing. Pass `--json` for machine-readable output. See [devcheck](tools/devcheck/README.md) for private display setup, visual regression tests and reports. To update, pull changes and repeat the desired install command.
 ## Verification
 
 | Available tools | Behavior | Local evidence |

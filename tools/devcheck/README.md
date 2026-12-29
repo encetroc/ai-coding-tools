@@ -13,30 +13,28 @@ scripts/release
 scripts/install local 1.0.0 dist
 export PATH="$HOME/.local/bin:$PATH"
 devcheck --version
-devcheck doctor --json
-devcheck setup
+devcheck doctor
+devcheck doctor --preview
 ```
 
 Expect `devcheck 1.x.y protocol 1 evidence 1`. Resolve PATH shadowing with `command -v devcheck`. The installer refuses unmanaged destinations. No public binary, signing key or publication is implied. See [RELEASE.md](RELEASE.md) for verified downloads, upgrade and rollback.
 
 ## Native Wayland on CachyOS
 
-GUI sessions (`--gui`, `--wayland`, and default `devcheck start`) use a private nested `niri` compositor with its own runtime directory and config. X11/Xvfb has been retired. Build and install with `./install devcheck` from the repository root (or `scripts/release` + `scripts/install local 1.0.0 dist` inside `tools/devcheck`).
+GUI sessions use a private nested `niri` compositor (`--gui`, `--wayland`, and default `devcheck start`) or an invisible headless `labwc` compositor (`--headless`), each with its own runtime directory and config. Build and install with `./install devcheck` from the repository root (or `scripts/release` + `scripts/install local 1.0.0 dist` inside `tools/devcheck`).
 
-Requires an active parent Wayland display (`WAYLAND_DISPLAY`), `niri`, and `wayland-utils` (`wayland-info`). `devcheck setup --gui --preview` skips the live probe and prints manual `pacman` guidance. `devcheck doctor --gui` (or `--wayland`) opens a nested `niri` session, verifies `xdg_wm_base`, `wl_output`, `zwlr_virtual_pointer_manager_v1`, `zwp_virtual_keyboard_manager_v1`, niri IPC, output geometry, and PNG screenshot decoding. The child receives only the private nested Wayland display and no inherited `DISPLAY`, `XAUTHORITY`, `NIRI_SOCKET`, or `DBUS_SESSION_BUS_ADDRESS`.
+Visible nested sessions require an active parent Wayland display (`WAYLAND_DISPLAY`), `niri`, and `wayland-utils` (`wayland-info`). Headless sessions require `labwc` and `wayland-utils` and need no parent display. `devcheck doctor` runs all checks and prints a checklist with manual `pacman` commands for anything missing (add `--preview` to skip live probes, `--json` for machine-readable output, or `--gui`/`--wayland`/`--headless` to check one backend). The child receives only the private Wayland display and no inherited `DISPLAY`, `XAUTHORITY`, `NIRI_SOCKET`, or `DBUS_SESSION_BUS_ADDRESS`.
 
 Use `devcheck start --plain -- PROGRAM` for a native application or omit `--plain` for a protocol-enabled one. Plain readiness checks whether nested niri lists a window. Capture records the nested screen. Semantic actions work through protocol 1, and `click` injects private pointer events through `zwlr_virtual_pointer_v1` after verifying fresh geometry, scale, focus, and occlusion. The environment field `display_backend` records `nested-niri` or `none`.
 
 ## Try it
 
-Run from this directory. The generator needs only Python 3 and writes generated.txt in the working directory. The GTK 4 Wayland fixtures need `gtk4` and `python-gobject`. Use a disposable working tree. Each line launches a new CLI process. The ticket path supplies metadata and need not exist.
+Run from this directory. The generator needs only Python 3 and writes generated.txt in the working directory. The Wayland GUI fixture is a Rust `egui` app under `fixtures/egui-demo/` (build it once with `cargo build --locked --manifest-path fixtures/egui-demo/Cargo.toml`). Use a disposable working tree. Each line launches a new CLI process. The ticket path supplies metadata and need not exist.
 
 ```sh
-devcheck doctor --json
-devcheck setup --gui --preview
-devcheck doctor --gui
+devcheck doctor
 devcheck run -- python3 examples/generate.py
-devcheck start --app demo --ticket .scratch/demo/issues/01-counter.md --plan examples/plan.json -- /usr/bin/python3 examples/wayland_demo.py
+devcheck start --app demo --ticket .scratch/demo/issues/01-counter.md --plan examples/plan.json -- fixtures/egui-demo/target/debug/egui-demo
 devcheck inspect --json
 devcheck capture "Initial state"
 devcheck click counter.increment
@@ -114,4 +112,4 @@ bash tests/bootstrap.sh
 bash tests/live.sh
 ```
 
-Use a dedicated checkout with no active sessions. Bootstrap uses disposable SSH keys and HOME. Live tests require `niri`, `wayland-utils`, `gtk4`, and `python-gobject` inside a Wayland session. They deliberately generate failures, interrupt owned processes and validate reports offline.
+Use a dedicated checkout with no active sessions. Bootstrap uses disposable SSH keys and HOME. Live tests require `niri` (and `labwc` for headless), `wayland-utils`, and the built `fixtures/egui-demo` binary. They deliberately generate failures, interrupt owned processes and validate reports offline.

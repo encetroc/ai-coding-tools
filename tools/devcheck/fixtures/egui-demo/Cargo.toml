@@ -1,0 +1,9 @@
+[package]
+name = "egui-demo"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+devprotocol = { path = "../../../devprotocol", features = ["p-egui"] }
+eframe = { version = "0.31", default-features = false, features = ["default_fonts", "glow", "wayland"] }
+serde_json = "1"

@@ -1,4 +1,4 @@
-"""Native Wayland regression suite porting tests/demo.sh and GUI cases from tests/sessions.py."""
+"""Native Wayland regression suite using the egui fixture."""
 import json
 import os
 from pathlib import Path
@@ -6,6 +6,7 @@ import subprocess
 import sys
 
 binary = sys.argv[1] if len(sys.argv) > 1 else "devcheck"
+fixture = str(Path("fixtures/egui-demo/target/debug/egui-demo").resolve())
 
 
 def dc(*args, ok=True, env=None):
@@ -26,7 +27,7 @@ def results(v):
 
 
 # 0. Verify doctor reports private virtual pointer + output info + host_renderer
-doc = dc("doctor", "--wayland")
+doc = dc("doctor", "--wayland", "--json")
 assert doc["checks"]["wayland"] == "verified"
 assert "zwlr_virtual_pointer_v1" in doc["input"], doc["input"]
 assert doc["output"]["compositor"] == "niri"
@@ -34,9 +35,8 @@ assert doc["output"]["logical"]["width"] > 0
 assert doc["host_renderer"]["api"] == "vulkan" and doc["host_renderer"]["devices"], doc["host_renderer"]
 print("doctor input, output & host_renderer verified:", doc["input"], doc["output"]["logical"])
 
-# 1. Port of tests/demo.sh (real clicks, move, set, text, select, seek, capture)
-v = dc("start", "--wayland", "--app", "demo-wl", "--plan", "examples/plan.json",
-       "--", sys.executable, "examples/wayland_demo.py")
+# 1. Real clicks, keyboard, move, set, text, select, seek, capture
+v = dc("start", "--wayland", "--app", "demo-wl", "--plan", "examples/plan.json", "--", fixture)
 try:
     dc("wait", "counter.increment", "visible", "true")
     inspected = dc("inspect")
@@ -70,13 +70,13 @@ hw = results(fin)
 assert hw["status"] == "passed"
 assert hw["environment"]["display_backend"] == "nested-niri"
 assert hw["environment"]["output"]["compositor"] == "niri"
-assert hw["renderer"]["toolkit"] == "GTK4/Wayland"
+assert hw["renderer"]["toolkit"] == "egui/Wayland"
 assert hw["renderer"]["app_id"] == "devcheck.counter"
 assert hw["renderer"]["class"] == "hardware", f"expected hardware renderer, got {hw['renderer']}"
 print("demo.sh port passed (hardware):", hw["renderer"], "metrics:", hw["metrics"])
 
-# 2. Occlusion & negative cases from tests/sessions.py
-v2 = dc("start", "--wayland", "--app", "covered-wl", "--", sys.executable, "examples/wayland_demo.py")
+# 2. Occlusion & negative cases
+v2 = dc("start", "--wayland", "--app", "covered-wl", "--", fixture)
 try:
     dc("wait", "counter.increment", "visible", "true")
     dc("invoke", "counter.cover")
@@ -95,7 +95,7 @@ assert results(fin2)["status"] == "failed"
 print("occlusion & negative cases passed")
 
 # 3. Plain launch on Wayland
-v3 = dc("start", "--wayland", "--plain", "--", sys.executable, "examples/wayland_demo.py")
+v3 = dc("start", "--wayland", "--plain", "--", fixture)
 try:
     dc("capture", "Plain mapped window")
 except BaseException:
@@ -105,9 +105,8 @@ fin3 = dc("finish")
 assert results(fin3)["status"] == "passed"
 print("plain launch passed")
 
-# 4. Software renderer separation (GSK_RENDERER=cairo)
-sw_env = dict(os.environ, GSK_RENDERER="cairo")
-v4 = dc("start", "--wayland", "--app", "demo-wl-sw", "--", sys.executable, "examples/wayland_demo.py", env=sw_env)
+# 4. Software renderer separation (LIBGL_ALWAYS_SOFTWARE=1 on child only)
+v4 = dc("start", "--wayland", "--app", "demo-wl-sw", "--", "/usr/bin/env", "LIBGL_ALWAYS_SOFTWARE=1", fixture)
 try:
     dc("wait", "counter.increment", "visible", "true")
     dc("click", "counter.increment")

@@ -610,8 +610,8 @@ fn validate(a: &Args) -> Result<()> {
                 launch || k == "compare"
             }
             "--max-kib" | "--max-cpu" | "--cwd" => launch,
-            "--wayland" | "--headless" | "--gui" => launch || matches!(k, "doctor" | "setup"),
-            "--preview" => k == "setup",
+            "--wayland" | "--headless" | "--gui" => launch || k == "doctor",
+            "--preview" => k == "doctor",
             "--cli" | "--plain" | "--idle" | "--ready-file" | "--max-startup" => k == "start",
             "--exit" | "--contains" | "--file" => k == "run",
             "--visual" | "--ignore" | "--region" | "--ratio" | "--tolerance" => k == "compare",
@@ -636,9 +636,7 @@ fn validate(a: &Args) -> Result<()> {
                     | "get"
                     | "inspect"
             ),
-            "--session" => {
-                !launch && !matches!(k, "compare" | "setup" | "doctor" | "report" | "sessions")
-            }
+            "--session" => !launch && !matches!(k, "compare" | "doctor" | "report" | "sessions"),
             _ => false,
         };
         ensure!(allowed, "unsupported option {} for {k}", a[i]);
@@ -695,7 +693,7 @@ fn main_result() -> Result<V> {
             );
             Ok(V::Null)
         }
-        "doctor" | "setup" => setup::doctor(a),
+        "doctor" => setup::doctor(a),
         "report" => {
             let p = report::path(arg(a, 1)?, false)?;
             let d = report::load(&p)?;
@@ -810,9 +808,15 @@ fn main() {
             libc::signal(sig, stop as *const () as usize);
         }
     }
+    let doctor_human =
+        env::args().nth(1).as_deref() == Some("doctor") && !env::args().any(|a| a == "--json");
     let v = main_result().unwrap_or_else(|e| json!({"error":report::redact(&format!("{e:#}"))}));
     if !v.is_null() {
-        println!("{v}")
+        if doctor_human && v["error"].is_null() {
+            setup::print_human(&v);
+        } else {
+            println!("{v}")
+        }
     }
     if !v["error"].is_null() {
         std::process::exit(2)

@@ -6,6 +6,7 @@ import subprocess
 import sys
 
 binary = sys.argv[1] if len(sys.argv) > 1 else "devcheck"
+fixture = str(Path("fixtures/egui-demo/target/debug/egui-demo").resolve())
 clean_env = {k: v for k, v in os.environ.items() if k not in ("WAYLAND_DISPLAY", "NIRI_SOCKET", "DISPLAY")}
 
 
@@ -22,12 +23,12 @@ def dc(*args, ok=True):
     return json.loads(r.stdout)
 
 
-doc = dc("doctor", "--headless")
+doc = dc("doctor", "--headless", "--json")
 assert doc["checks"]["headless"] == "verified"
 assert doc["headless_capture"] == "decoded PNG"
 assert doc["output"]["headless_supported"] is True
 
-dc("start", "--headless", "--app", "headless-demo", "--", sys.executable, "examples/wayland_demo.py")
+dc("start", "--headless", "--app", "headless-demo", "--", fixture)
 try:
     dc("wait", "counter.increment", "visible", "true")
     dc("capture", "Headless initial")
@@ -49,6 +50,6 @@ fin = dc("finish", ok=False)
 data = json.loads(Path(fin["report"]).with_name("results.json").read_text())
 assert data["environment"]["display_backend"] == "headless-labwc"
 assert data["environment"]["output"]["headless_supported"] is True
-assert data["renderer"]["toolkit"] == "GTK4/Wayland"
+assert data["renderer"]["toolkit"] == "egui/Wayland"
 assert not dc("sessions")
 print("headless labwc live suite passed:", data["renderer"], data["environment"]["output"])

@@ -14,11 +14,14 @@ fn check(args: &[&str], code: i32) -> Value {
 
 #[test]
 fn preview_and_missing_parent() {
-    let preview = check(&["setup", "--wayland", "--preview"], 0);
+    let preview = check(&["doctor", "--wayland", "--preview", "--json"], 0);
     assert_eq!(preview["checks"]["wayland"], "not applicable");
     assert_eq!(preview["commands"]["niri"], false);
-    assert!(preview.get("x11grab").is_none());
-    let failure = check(&["doctor", "--wayland"], 1);
+    assert!(preview.get("x11_compiled").is_none());
+    assert!(preview.get("wsl").is_none());
+    assert!(preview["gpu"].get("dxg").is_none());
+
+    let failure = check(&["doctor", "--wayland", "--json"], 1);
     assert_eq!(failure["checks"]["cli"], "verified");
     assert_eq!(failure["checks"]["wayland"], "blocked");
     assert!(
@@ -28,24 +31,40 @@ fn preview_and_missing_parent() {
             .contains("WAYLAND_DISPLAY")
     );
     assert_eq!(
-        check(&["doctor", "--gui"], 1)["checks"]["wayland"],
+        check(&["doctor", "--gui", "--json"], 1)["checks"]["wayland"],
         "blocked"
     );
+}
+
+#[test]
+fn doctor_human_checklist() {
+    let output = Command::new(env!("CARGO_BIN_EXE_devcheck"))
+        .env_remove("WAYLAND_DISPLAY")
+        .env("PATH", "/nonexistent")
+        .args(["doctor", "--preview"])
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(0));
+    let text = String::from_utf8_lossy(&output.stdout);
+    assert!(text.contains("✔ CLI runner"));
+    assert!(text.contains("✖ niri"));
+    assert!(text.contains("✖ labwc"));
+    assert!(text.contains("sudo pacman -S --needed niri wayland-utils labwc"));
 }
 
 #[test]
 fn no_ambiguous_routes() {
     for args in [
         ["start", "--cli", "--wayland"],
-        ["setup", "--gui", "--wayland"],
+        ["doctor", "--gui", "--wayland"],
         ["start", "--wayland", "--headless"],
     ] {
         assert_eq!(check(&args, 2)["error"], "conflicting display modes");
     }
-    let headless_preview = check(&["setup", "--headless", "--preview"], 0);
+    let headless_preview = check(&["doctor", "--headless", "--preview", "--json"], 0);
     assert_eq!(headless_preview["checks"]["headless"], "not applicable");
     assert_eq!(headless_preview["commands"]["labwc"], false);
-    let headless_fail = check(&["doctor", "--headless"], 1);
+    let headless_fail = check(&["doctor", "--headless", "--json"], 1);
     assert_eq!(headless_fail["checks"]["headless"], "blocked");
 }
 

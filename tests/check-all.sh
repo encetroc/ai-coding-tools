@@ -2,13 +2,14 @@
 set -euo pipefail
 root=$(cd -- "$(dirname -- "$0")/.." && pwd -P)
 
-echo "==> Rust format, clippy, tests, and examples"
+echo "==> Rust format, clippy, tests, examples, and egui fixture"
 (
     cd "$root/tools/devcheck"
     cargo fmt --check
     cargo clippy --locked --all-targets -- -D warnings
     cargo test --locked
     cargo build --locked --examples
+    cargo build --locked --manifest-path fixtures/egui-demo/Cargo.toml
 )
 
 echo "==> Reproducible release build check"

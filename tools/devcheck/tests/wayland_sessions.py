@@ -4,18 +4,69 @@ import os
 from pathlib import Path
 import signal
 import socket
+import struct
 import subprocess
 import sys
 import time
-
-import gi
-
-gi.require_version("GdkPixbuf", "2.0")
-from gi.repository import GdkPixbuf
+import zlib
 
 binary = sys.argv[1] if len(sys.argv) > 1 else "devcheck"
+fixture = str(Path("fixtures/egui-demo/target/debug/egui-demo").resolve())
 GREEN = (53, 204, 114)
 PINK = (207, 67, 139)
+
+
+def read_png_rgb(path):
+    raw = Path(path).read_bytes()
+    assert raw[:8] == b"\x89PNG\r\n\x1a\n"
+    pos = 8
+    idat = bytearray()
+    w = h = color_type = 0
+    while pos < len(raw):
+        length = struct.unpack(">I", raw[pos : pos + 4])[0]
+        ctype = raw[pos + 4 : pos + 8]
+        chunk = raw[pos + 8 : pos + 8 + length]
+        pos += 12 + length
+        if ctype == b"IHDR":
+            w, h, bit_depth, color_type, _, _, _ = struct.unpack(">IIBBBBB", chunk)
+            assert bit_depth == 8 and color_type in (2, 6), (bit_depth, color_type)
+        elif ctype == b"IDAT":
+            idat.extend(chunk)
+        elif ctype == b"IEND":
+            break
+    bpp = 3 if color_type == 2 else 4
+    stride = w * bpp
+    data = zlib.decompress(bytes(idat))
+    out = bytearray(h * stride)
+    prev = bytes(stride)
+    idx = 0
+    for y in range(h):
+        ftype = data[idx]
+        idx += 1
+        row = bytearray(data[idx : idx + stride])
+        idx += stride
+        if ftype == 1:
+            for i in range(bpp, stride):
+                row[i] = (row[i] + row[i - bpp]) & 0xFF
+        elif ftype == 2:
+            for i in range(stride):
+                row[i] = (row[i] + prev[i]) & 0xFF
+        elif ftype == 3:
+            for i in range(stride):
+                a = row[i - bpp] if i >= bpp else 0
+                row[i] = (row[i] + ((a + prev[i]) >> 1)) & 0xFF
+        elif ftype == 4:
+            for i in range(stride):
+                a = row[i - bpp] if i >= bpp else 0
+                b = prev[i]
+                c = prev[i - bpp] if i >= bpp else 0
+                p = a + b - c
+                pa, pb, pc = abs(p - a), abs(p - b), abs(p - c)
+                pr = a if (pa <= pb and pa <= pc) else (b if pb <= pc else c)
+                row[i] = (row[i] + pr) & 0xFF
+        out[y * stride : (y + 1) * stride] = row
+        prev = bytes(row)
+    return w, h, bpp, out
 
 
 def dc(*args, ok=True):
@@ -41,11 +92,11 @@ def results(v):
 
 
 def has_color(path, rgb):
-    image = GdkPixbuf.Pixbuf.new_from_file(path)
-    pixels = image.get_pixels()
-    for y in range(64, image.get_height(), 16):
-        for x in range(0, image.get_width(), 16):
-            i = y * image.get_rowstride() + x * image.get_n_channels()
+    w, h, bpp, pixels = read_png_rgb(path)
+    stride = w * bpp
+    for y in range(64, h, 16):
+        for x in range(0, w, 16):
+            i = y * stride + x * bpp
             if all(abs(a - b) <= 3 for a, b in zip(pixels[i : i + 3], rgb)):
                 return True
     return False
@@ -75,7 +126,7 @@ def check_client_isolation(supervisor_pid):
     found_app = False
     for pid in child_pids(supervisor_pid):
         comm = Path(f"/proc/{pid}/comm").read_text().strip()
-        if "python" in comm:
+        if "egui-demo" in comm:
             found_app = True
             raw = Path(f"/proc/{pid}/environ").read_bytes().split(b"\0")
             env = dict(item.decode("utf-8", "replace").split("=", 1) for item in raw if b"=" in item)
@@ -88,14 +139,14 @@ def check_client_isolation(supervisor_pid):
             )
             if host_niri:
                 assert host_niri not in app_wl
-    assert found_app, f"did not find python app child under supervisor {supervisor_pid}"
+    assert found_app, f"did not find egui-demo child under supervisor {supervisor_pid}"
 
 
 assert not dc("sessions"), "expected no pre-existing sessions"
 
 # 1. Two simultaneous nested Wayland sessions with different visual contents
-a = dc("start", "--wayland", "--app", "wl-a", "--", sys.executable, "examples/wayland.py")
-b = dc("start", "--wayland", "--app", "wl-b", "--", sys.executable, "examples/wayland.py")
+a = dc("start", "--wayland", "--app", "wl-a", "--", fixture, "--colour")
+b = dc("start", "--wayland", "--app", "wl-b", "--", fixture, "--colour")
 sa, sb = a["session"], b["session"]
 try:
     sessions = dc("sessions")
@@ -140,7 +191,7 @@ assert not dc("sessions")
 print("simultaneous sessions & isolation passed")
 
 # 2. Compositor loss (kill nested niri) -> session fails and cleans up
-c = dc("start", "--wayland", "--app", "wl-loss", "--", sys.executable, "examples/wayland.py")
+c = dc("start", "--wayland", "--app", "wl-loss", "--", fixture, "--colour")
 sc = c["session"]
 pc = runtime(sc)
 sup_pid = json.loads((pc / "state").read_text())["pid"]
@@ -153,7 +204,7 @@ assert not dc("sessions")
 print("compositor loss passed")
 
 # 3. Supervisor SIGKILL -> devcheck recover cleans up and marks failed
-d = dc("start", "--wayland", "--app", "wl-recover", "--", sys.executable, "examples/wayland.py")
+d = dc("start", "--wayland", "--app", "wl-recover", "--", fixture, "--colour")
 sd = d["session"]
 pd = runtime(sd)
 sup_pid = json.loads((pd / "state").read_text())["pid"]

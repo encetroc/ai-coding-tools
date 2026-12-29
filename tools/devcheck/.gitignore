@@ -1,4 +1,5 @@
 /target
+/fixtures/egui-demo/target
 /generated.txt
 /dist
 

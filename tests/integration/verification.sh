@@ -42,8 +42,8 @@ if [[ -n $tools ]]; then
 "$tools/scripts/install" local 1.0.0 "$tools/dist"
 export PATH=$HOME/.local/bin:$PATH
 devcheck --version | grep 'devcheck 1\..* protocol 1 evidence 1'
-devcheck doctor --json
-devcheck setup
+devcheck doctor --preview --json
+devcheck doctor --preview
 else
     export PATH=/usr/bin:/bin
     if command -v devcheck; then echo 'Expected a clean PATH' >&2; exit 1; fi

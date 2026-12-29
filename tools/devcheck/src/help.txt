@@ -1,5 +1,5 @@
 devcheck 1 · Linux
-  doctor [--gui|--wayland|--headless] [--json]   setup [--gui|--wayland|--headless] [--preview]
+  doctor [--gui|--wayland|--headless] [--preview] [--json]
   run [--gui|--wayland|--headless] [--exit N] [--file PATH] [--contains PATH TEXT] -- PROGRAM ARGS...
   start [--cli|--gui|--wayland|--headless] [--plain [--ready-file PATH]] [--idle SEC] -- PROGRAM ARGS...
   sessions                     status | finish | stop | recover

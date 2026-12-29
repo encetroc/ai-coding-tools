@@ -4,9 +4,9 @@ export HOME=$(mktemp -d)
 trap 'rm -rf -- "$HOME"' EXIT
 scripts/install local 1.0.0 dist
 export PATH="$HOME/.local/bin:$PATH"
-devcheck doctor --json
-devcheck setup --gui
-devcheck setup --gui
+devcheck doctor --preview
+devcheck doctor --gui --json
+devcheck doctor --gui --json
 devcheck run -- python3 examples/generate.py
 bash tests/demo.sh > "$HOME/log"
 tail -1 "$HOME/log"

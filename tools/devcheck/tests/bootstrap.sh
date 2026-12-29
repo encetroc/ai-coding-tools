@@ -26,5 +26,5 @@ sha256sum "$file" > "$file.sha256"
 "$i" local 1.0.0 .
 "$i" rollback
 cmp "$root/dist/$file" .local/bin/devcheck
-devcheck setup
-devcheck setup
+devcheck doctor --preview
+devcheck doctor --preview --json

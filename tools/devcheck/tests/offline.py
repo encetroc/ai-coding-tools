@@ -46,7 +46,7 @@ assert any(e["status"]=="measurement" for e in check(v)["steps"])
 print("cli",v/"report.html")
 
 # Same application state, deliberately clipped control. Compare the button area only.
-subprocess.run(["devcheck","start","--app","layout","--","/usr/bin/python3","examples/wayland_demo.py","--clipped"],check=True)
+subprocess.run(["devcheck","start","--app","layout","--","fixtures/egui-demo/target/debug/egui-demo","--clipped"],check=True)
 try:
     subprocess.run(["devcheck","wait","counter.increment","visible","true"],check=True)
     subprocess.run(["devcheck","expect","counter.value","equals","0"],check=True)

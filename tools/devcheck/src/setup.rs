@@ -85,7 +85,7 @@ fn parse_vulkan_summary(text: &str) -> V {
     }
 }
 pub fn host() -> V {
-    let mut gpu = json!({"dxg":device(Path::new("/dev/dxg")),"dri":"missing"});
+    let mut gpu = json!({"dri": "missing"});
     if let Ok(entries) = fs::read_dir("/dev/dri") {
         gpu["dri"] = json!("present, untested");
         for e in entries.flatten() {
@@ -93,7 +93,6 @@ pub fn host() -> V {
         }
     }
     let os_release = fs::read_to_string("/etc/os-release").unwrap_or_default();
-    let kernel = fs::read_to_string("/proc/sys/kernel/osrelease").unwrap_or_default();
     let manager = if present("pacman") {
         "pacman"
     } else {
@@ -102,13 +101,12 @@ pub fn host() -> V {
     json!({
         "os": env::consts::OS,
         "arch": env::consts::ARCH,
-        "distribution": os_release.lines().find(|l|l.starts_with("PRETTY_NAME=")),
+        "distribution": os_release.lines().find(|l| l.starts_with("PRETTY_NAME=")),
         "package_manager": manager,
         "gpu": gpu,
         "host_renderer": host_renderer(),
         "wayland_display_set": env::var_os("WAYLAND_DISPLAY").is_some(),
         "niri_socket_set": env::var_os("NIRI_SOCKET").is_some(),
-        "wsl": kernel.to_lowercase().contains("microsoft")
     })
 }
 fn probe(name: &str, v: &mut V) -> Result<()> {
@@ -126,10 +124,28 @@ fn probe(name: &str, v: &mut V) -> Result<()> {
             "report failed"
         );
         if name == "wayland" {
-            wayland::Nested::new(&dir)?.probe(&dir, v)?;
+            let mut sub = json!({});
+            wayland::Nested::new(&dir)?.probe(&dir, &mut sub)?;
+            if let Some(obj) = sub.as_object() {
+                for (k, val) in obj {
+                    v[k] = val.clone();
+                }
+            }
+            if let Some(out) = sub.get("output") {
+                v["wayland_output"] = out.clone();
+            }
         }
         if name == "headless" {
-            wayland::Headless::new(&dir)?.probe(&dir, v)?;
+            let mut sub = json!({});
+            wayland::Headless::new(&dir)?.probe(&dir, &mut sub)?;
+            if let Some(obj) = sub.as_object() {
+                for (k, val) in obj {
+                    v[k] = val.clone();
+                }
+            }
+            if let Some(out) = sub.get("output") {
+                v["headless_output"] = out.clone();
+            }
         }
         Ok(())
     })();
@@ -139,34 +155,60 @@ fn probe(name: &str, v: &mut V) -> Result<()> {
 }
 pub fn doctor(a: &Args) -> Result<V> {
     let mut v = host();
-    let headless = has(a, "--headless");
-    let wayland = !headless && (has(a, "--wayland") || has(a, "--gui"));
-    v["x11_compiled"] = json!(false);
-    if headless {
-        for name in ["labwc", "wayland-info", "vulkaninfo", "pacman"] {
-            v["commands"][name] = json!(present(name));
-        }
-        v["packages"] = json!(["labwc", "wayland-utils"]);
-        v["installation"] =
-            json!("manual. On CachyOS use sudo pacman -S --needed labwc wayland-utils");
-        v["input"] = json!("zwlr_virtual_pointer_v1 + zwp_virtual_keyboard_v1 (requires labwc)");
-    } else if wayland {
-        for name in ["niri", "wayland-info", "vulkaninfo", "pipewire", "pacman"] {
-            v["commands"][name] = json!(present(name));
-        }
-        v["packages"] = json!(["niri", "wayland-utils"]);
-        v["installation"] =
-            json!("manual. On CachyOS use sudo pacman -S --needed niri wayland-utils");
-        v["input"] = json!("zwlr_virtual_pointer_v1 (requires verified nested niri)");
+    let only_headless = has(a, "--headless");
+    let only_wayland = has(a, "--wayland") || has(a, "--gui");
+    let check_all = !only_headless && !only_wayland;
+    let want_wayland = check_all || only_wayland;
+    let want_headless = check_all || only_headless;
+    let preview = has(a, "--preview");
+
+    for name in [
+        "niri",
+        "labwc",
+        "wayland-info",
+        "vulkaninfo",
+        "pipewire",
+        "pacman",
+    ] {
+        v["commands"][name] = json!(present(name));
     }
+
+    let mut packages: Vec<&str> = Vec::new();
+    if want_wayland {
+        packages.push("niri");
+    }
+    if want_headless {
+        packages.push("labwc");
+    }
+    packages.push("wayland-utils");
+    v["packages"] = json!(packages);
+    v["installation"] = json!(format!(
+        "manual. On CachyOS use sudo pacman -S --needed {}",
+        packages.join(" ")
+    ));
+    v["input"] = if only_headless {
+        json!("zwlr_virtual_pointer_v1 + zwp_virtual_keyboard_v1 (requires labwc)")
+    } else if only_wayland {
+        json!("zwlr_virtual_pointer_v1 (requires verified nested niri)")
+    } else {
+        json!("zwlr_virtual_pointer_v1 + zwp_virtual_keyboard_v1 (niri / labwc)")
+    };
     v["cli"] = json!(env!("CARGO_PKG_VERSION"));
     v["protocol"] = json!(1);
     v["schema"] = json!(1);
+    v["preview"] = json!(preview);
+    v["scope"] = json!(if only_headless {
+        "headless"
+    } else if only_wayland {
+        "wayland"
+    } else {
+        "all"
+    });
+
     for (name, enabled) in [
         ("cli", true),
-        ("gui", false),
-        ("wayland", wayland && !has(a, "--preview")),
-        ("headless", headless && !has(a, "--preview")),
+        ("wayland", want_wayland && !preview),
+        ("headless", want_headless && !preview),
     ] {
         v["checks"][name] = if !enabled {
             json!("not applicable")
@@ -180,6 +222,204 @@ pub fn doctor(a: &Args) -> Result<V> {
     }
     Ok(v)
 }
+
+fn color_enabled() -> bool {
+    env::var_os("NO_COLOR").is_none() && unsafe { libc::isatty(1) != 0 }
+}
+
+pub fn print_human(v: &V) {
+    let color = color_enabled();
+    let ok_mark = if color { "\x1b[32m✔\x1b[0m" } else { "✔" };
+    let fail_mark = if color { "\x1b[31m✖\x1b[0m" } else { "✖" };
+    let skip_mark = if color { "\x1b[33m–\x1b[0m" } else { "-" };
+    let bold = |s: &str| {
+        if color {
+            format!("\x1b[1m{s}\x1b[0m")
+        } else {
+            s.to_string()
+        }
+    };
+    let dim = |s: &str| {
+        if color {
+            format!("\x1b[2m{s}\x1b[0m")
+        } else {
+            s.to_string()
+        }
+    };
+
+    let version = v["cli"].as_str().unwrap_or("1.0.0");
+    let preview = v["preview"].as_bool().unwrap_or(false);
+    let scope = v["scope"].as_str().unwrap_or("all");
+    let want_wayland = scope == "all" || scope == "wayland";
+    let want_headless = scope == "all" || scope == "headless";
+
+    println!(
+        "{} {}",
+        bold(&format!("devcheck {version}")),
+        dim("(protocol 1, evidence 1)")
+    );
+
+    let mut missing_pkgs: Vec<&str> = Vec::new();
+    let mut actions: Vec<String> = Vec::new();
+    let add_pkg = |pkg: &'static str, list: &mut Vec<&str>| {
+        if !list.contains(&pkg) {
+            list.push(pkg);
+        }
+    };
+
+    println!("\n{}", bold("Core"));
+    let cli_ok = v["checks"]["cli"] == "verified";
+    if cli_ok {
+        println!("  {ok_mark} CLI runner & offline report generation");
+    } else {
+        let err = v["errors"]["cli"].as_str().unwrap_or("failed");
+        println!("  {fail_mark} CLI runner & offline report generation ({err})");
+    }
+
+    let dri_ok = v["gpu"]["dri"].as_str() == Some("present, untested");
+    if dri_ok {
+        println!("  {ok_mark} GPU devices (/dev/dri)");
+    } else {
+        println!("  {fail_mark} GPU devices (/dev/dri missing)");
+    }
+
+    if let Some(devs) = v["host_renderer"]["devices"].as_array() {
+        let names: Vec<&str> = devs.iter().filter_map(|d| d["name"].as_str()).collect();
+        println!("  {ok_mark} Vulkan adapters ({})", names.join(", "));
+    } else if v["commands"]["vulkaninfo"] == true {
+        println!("  {skip_mark} Vulkan adapters (none reported by vulkaninfo)");
+    } else {
+        println!("  {skip_mark} Vulkan adapters (install vulkan-tools for GPU diagnostics)");
+    }
+
+    let has_wl_info = v["commands"]["wayland-info"] == true;
+    let has_niri = v["commands"]["niri"] == true;
+    let has_labwc = v["commands"]["labwc"] == true;
+    let has_wl_display = v["wayland_display_set"] == true;
+
+    if want_wayland {
+        println!(
+            "\n{}",
+            bold("Visible GUI (--gui / --wayland · nested niri)")
+        );
+        if has_wl_display {
+            println!("  {ok_mark} WAYLAND_DISPLAY is set");
+        } else {
+            println!("  {fail_mark} WAYLAND_DISPLAY is not set");
+            actions.push(
+                "Run inside an active Wayland session to use visible nested niri (--gui / --wayland)."
+                    .into(),
+            );
+        }
+        if has_niri {
+            println!("  {ok_mark} niri");
+        } else {
+            println!("  {fail_mark} niri (missing)");
+            add_pkg("niri", &mut missing_pkgs);
+        }
+        if has_wl_info {
+            println!("  {ok_mark} wayland-info (wayland-utils)");
+        } else {
+            println!("  {fail_mark} wayland-info (missing wayland-utils)");
+            add_pkg("wayland-utils", &mut missing_pkgs);
+        }
+        match v["checks"]["wayland"].as_str() {
+            Some("verified") => {
+                let geom = format_output(&v["wayland_output"]);
+                println!("  {ok_mark} Nested niri session, IPC, input & screenshot{geom}");
+            }
+            Some("blocked") => {
+                let err = v["errors"]["wayland"].as_str().unwrap_or("blocked");
+                println!("  {fail_mark} Nested niri probe failed: {err}");
+            }
+            _ if preview => {
+                println!("  {skip_mark} Live nested niri probe skipped (--preview)");
+            }
+            _ => {}
+        }
+    }
+
+    if want_headless {
+        println!("\n{}", bold("Headless GUI (--headless · labwc)"));
+        if has_labwc {
+            println!("  {ok_mark} labwc");
+        } else {
+            println!("  {fail_mark} labwc (missing)");
+            add_pkg("labwc", &mut missing_pkgs);
+        }
+        if has_wl_info {
+            println!("  {ok_mark} wayland-info (wayland-utils)");
+        } else {
+            println!("  {fail_mark} wayland-info (missing wayland-utils)");
+            add_pkg("wayland-utils", &mut missing_pkgs);
+        }
+        match v["checks"]["headless"].as_str() {
+            Some("verified") => {
+                let geom = format_output(&v["headless_output"]);
+                println!("  {ok_mark} Headless labwc session, screencopy & input{geom}");
+            }
+            Some("blocked") => {
+                let err = v["errors"]["headless"].as_str().unwrap_or("blocked");
+                println!("  {fail_mark} Headless labwc probe failed: {err}");
+            }
+            _ if preview => {
+                println!("  {skip_mark} Live headless labwc probe skipped (--preview)");
+            }
+            _ => {}
+        }
+    }
+
+    println!("\n{}", bold("Optional"));
+    if v["commands"]["vulkaninfo"] == true {
+        println!("  {ok_mark} vulkaninfo (vulkan-tools)");
+    } else {
+        println!("  {skip_mark} vulkaninfo (optional: sudo pacman -S --needed vulkan-tools)");
+    }
+    if v["commands"]["pipewire"] == true {
+        println!("  {ok_mark} pipewire");
+    } else {
+        println!("  {skip_mark} pipewire (not found)");
+    }
+
+    if !missing_pkgs.is_empty() {
+        actions.insert(
+            0,
+            format!("sudo pacman -S --needed {}", missing_pkgs.join(" ")),
+        );
+    }
+
+    println!();
+    if v["status"] == "failed" {
+        println!("{} Some checks failed.", fail_mark);
+    } else if !missing_pkgs.is_empty() || !actions.is_empty() {
+        println!("{} Missing requirements detected.", fail_mark);
+    } else if preview {
+        println!(
+            "{} Preview passed (run `devcheck doctor` without --preview to run live GUI probes).",
+            ok_mark
+        );
+    } else {
+        println!("{} All checks passed.", ok_mark);
+    }
+
+    if !actions.is_empty() {
+        println!("\n{}", bold("What to do:"));
+        for step in actions {
+            println!("  • {step}");
+        }
+    }
+}
+
+fn format_output(out: &V) -> String {
+    let w = out["logical"]["width"].as_u64();
+    let h = out["logical"]["height"].as_u64();
+    let s = out["logical"]["scale"].as_f64();
+    match (w, h, s) {
+        (Some(w), Some(h), Some(s)) => format!(" ({w}x{h} @ {s}x)"),
+        _ => String::new(),
+    }
+}
+
 #[test]
 fn missing_gpu() {
     assert_eq!(device(Path::new("/dev/no-devcheck-gpu")), "missing");
