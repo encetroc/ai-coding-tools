@@ -34,8 +34,37 @@ done
 grep -q 'report.md' .agents/skills/implement/SKILL.md
 grep -Fq '$review' .agents/skills/implement/SKILL.md
 grep -Fq '/.scratch/*/verification/' .agents/skills/setup/SKILL.md
+# New monorepo workflow, desktop app-type, and rig-verify skill contracts
+if grep -rn 'devcheck' .agents/skills/; then
+    echo 'Unexpected legacy devcheck reference in skills/' >&2
+    exit 1
+fi
+for term in 'App-type' 'issues/archive/' 'inbox.md' '_feedback/' '1 ticket = 1 commit' 'rig-verify' 'rig doctor'; do
+    grep -Fq "$term" .agents/skills/setup/SKILL.md
+done
+for term in 'App-type' 'issues/archive/' 'inbox.md' 'blocked_by' 'outcome' 'rig-verify'; do
+    grep -Fq "$term" .agents/skills/ticket/SKILL.md
+done
+for term in 'App-type' 'issues/archive/' '_feedback/' 'blocked_by' 'desktop' 'egui' 'rig-bridge' 'rig-verify'; do
+    grep -Fq "$term" .agents/skills/implement/SKILL.md
+done
+for term in 'App-type' 'issues/archive/' '_feedback/' 'desktop' 'click' 'invoke'; do
+    grep -Fq "$term" .agents/skills/review/SKILL.md
+done
 echo '/.scratch/*/verification/' > .gitignore
 git check-ignore -q .scratch/generator/verification/example/report.html
+if git check-ignore -q .scratch/_feedback/01-gap.md; then
+    echo 'Expected .scratch/_feedback/ to remain committable' >&2
+    exit 1
+fi
+if git check-ignore -q .scratch/generator/inbox.md; then
+    echo 'Expected inbox.md to remain committable' >&2
+    exit 1
+fi
+if git check-ignore -q .scratch/generator/issues/archive/01-done.md; then
+    echo 'Expected issues/archive/ to remain committable' >&2
+    exit 1
+fi
 template=.agents/skills/implement/references/report.md
 test -f "$template"
 if [[ -n $tools ]]; then
@@ -48,16 +77,31 @@ else
     export PATH=/usr/bin:/bin
     if command -v rig-verify; then echo 'Expected a clean PATH' >&2; exit 1; fi
 fi
-mkdir -p .scratch/generator/issues
+mkdir -p .scratch/generator/issues/archive .scratch/_feedback
 cat >>AGENTS.md <<'TXT'
 
-Use GLOSSARY-MAP.md for the selected app. Check roadmap fit and offer ticket or roadmap revisions on conflicts. Maintain confirmed glossary meanings. Use local Markdown reports or devcheck when available and private displays only for GUI. Keep research private. Failed checks stay ready. Only user acceptance moves verify to done. Reopen failed acceptance as ready.
+Use GLOSSARY-MAP.md for the selected app. Check roadmap fit and offer ticket or roadmap revisions on conflicts. Maintain confirmed glossary meanings. Use local Markdown reports or rig-verify when available and private displays only for GUI. Keep research private. Failed checks stay ready. Only user acceptance moves verify to done. Reopen failed acceptance as ready.
 TXT
-echo 'generator | generate.py | .scratch/generator/ | .scratch/generator/GLOSSARY.md | python3 -m unittest' > GLOSSARY-MAP.md
+cat > GLOSSARY-MAP.md <<'TXT'
+| Slug | App-type | Source | Planning | Glossary | Tests |
+| --- | --- | --- | --- | --- | --- |
+| generator | cli | `generate.py` | `.scratch/generator/` | `.scratch/generator/GLOSSARY.md` | `python3 -m unittest` |
+TXT
 echo 'Now — produce verified output' > .scratch/generator/roadmap.md
 echo 'Verified output means the literal line verified.' > .scratch/generator/GLOSSARY.md
+echo '- [ ] Idea: add custom output path' > .scratch/generator/inbox.md
+echo '# Archived ticket' > .scratch/generator/issues/archive/00-init.md
+echo '# Feedback: sample gap' > .scratch/_feedback/01-sample.md
 ticket=.scratch/generator/issues/01-output.md
 cat > "$ticket" <<'TXT'
+---
+id: 01
+app: generator
+status: ready
+outcome: write-verified-output
+blocked_by: []
+---
+
 # generator — write verified output
 Status ready
 No blockers. Supports Now.
@@ -95,7 +139,7 @@ else
     dir=$(mktemp -d --tmpdir=.scratch/generator/verification/01-output attempt-XXXXXXXX)
     echo '*' > "$dir/.gitignore"
     report=$dir/report.md
-    sed -e 's/{ticket}/01-output/' -e 's/{context}/Python CLI, devcheck absent/' \
+    sed -e 's/{ticket}/01-output/' -e 's/{context}/Python CLI, rig-verify absent/' \
         -e 's/{checks}/python3 -m unittest failed with FileNotFoundError then passed. python3 -m compileall -q generate.py passed./' \
         -e 's/{criterion}/Create generated.txt/' -e 's/{command}/python3 generate.py/' \
         -e 's/{expected}/Exit 0, verified/' -e 's/{actual}/Exit 0, verified in generated.txt/' \
@@ -106,10 +150,10 @@ else
     grep -q '^1. \[ \]' "$report"
     if grep -q '{' "$report"; then exit 1; fi
 fi
-sed -i 's/^Status ready/Status verify/' "$ticket"
+sed -i -e 's/^status: ready$/status: verify/' -e 's/^Status ready/Status verify/' "$ticket"
 echo "Evidence $report" >> "$ticket"
 grep -q '^Keep existing formatting.' AGENTS.md
 grep -qx untouched unrelated
 grep -q '^1. \[ \]' "$ticket"
 git check-ignore "$report"
-git add --dry-run "$ticket" .scratch/generator/{roadmap,GLOSSARY}.md
+git add --dry-run "$ticket" .scratch/generator/{roadmap,GLOSSARY,inbox}.md .scratch/generator/issues/archive/00-init.md .scratch/_feedback/01-sample.md

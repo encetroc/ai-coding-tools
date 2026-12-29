@@ -12,24 +12,15 @@ A lightweight, local-first AI coding and verification toolkit for Rust monorepos
 
 ## Now
 
-### Lightweight monorepo workflow & global `desktop` stack profile
-Update the planning and verification skills (`setup`, `ticket`, `implement`, `review`) to support:
-- Minimal YAML ticket frontmatter (`id`, `app`, `status`, `outcome`, `blocked_by`).
-- Active `issues/` vs. `issues/archive/` (accepted `done` tickets ignored by agents by default) and `1 ticket = 1 commit` closeout rhythm.
-- Lightweight `inbox.md` per app for quick bug/idea capture before promoting to tickets.
-- One shared crate per monorepo organized into domain modules by agents, guided by minimal library hygiene rules in `AGENTS.md` (no separate planning tracker or manual consumer lists).
-- `.scratch/_feedback/` inbox so agents log real gaps in `rig`, `rig-verify`, `rig-bridge`, scaffolding, or skills.
-- Global `desktop` stack profile (blessed libs: Rust + Wayland + `egui`/`eframe`, verification rules, and stack-specific review checklist) referenced via a `stack` column in `GLOSSARY-MAP.md`.
-
----
-
-## Next
-
 ### Monorepo-aware app scaffolding (`rig new`)
 Add `rig new desktop <app_name>` (and global semantic stack templates) to scaffold a new `desktop` app inside an existing Rust monorepo:
 - Adds the crate to workspace `Cargo.toml` `members` and shares `rig-bridge` via `[workspace.dependencies]` (no duplication across multiple `desktop` apps).
 - Wires `rig-bridge` (`features = ["desktop"]`) and a minimal stub for app-specific custom capabilities.
-- Registers the app in `GLOSSARY-MAP.md` with `stack: desktop` and initializes `.scratch/<app>/`.
+- Registers the app in `GLOSSARY-MAP.md` with `App-type: desktop` and initializes `.scratch/<app>/`.
+
+---
+
+## Next
 
 ### Local visibility app (`rig-studio`)
 Build `rig-studio`, a standalone single-instance, multi-tab `desktop` (`egui`) app launched via `rig studio` (opening a new tab per monorepo via a peer-credential-checked Unix socket):
@@ -68,6 +59,9 @@ Build `rig-studio`, a standalone single-instance, multi-tab `desktop` (`egui`) a
 ---
 
 ## Done
+
+### Lightweight monorepo workflow & `desktop` app-type
+- Completed in [03-monorepo-workflow-and-desktop-app-type.md](issues/archive/03-monorepo-workflow-and-desktop-app-type.md): updated `setup`, `ticket`, `implement`, and `review` skills plus root `GLOSSARY-MAP.md` and integration tests for minimal YAML frontmatter, `issues/archive/`, `1 ticket = 1 commit`, `inbox.md`, shared-crate hygiene in `AGENTS.md`, committable `.scratch/_feedback/`, `App-type` classification with inline `desktop` guidance/checklist, and `rig-verify` / `rig doctor` alignment.
 
 ### Reorganize & rename to `rig` + bootstrap `rig` utility CLI
 - Completed in [02-rig-reorg-and-cli.md](issues/02-rig-reorg-and-cli.md): unified Cargo workspace under `tools/` (`rig`, `rig-verify`, `rig-bridge`, `egui-demo`), `rig-bridge` split into zero-GUI `core` + `--features desktop`, `rig-verify` split into `core` + `desktop` backend + shared `doctor`, new `rig` CLI (`doctor`, `skills`, planned subcommand stubs), updated `./install`, docs, and full workspace/Wayland/headless regression suites.

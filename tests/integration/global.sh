@@ -26,3 +26,8 @@ test -d "$target/unrelated"
 "$root/install" skills -f .
 test ! -L .agents/skills/review
 diff -r "$root/skills" .agents/skills
+grep -Fq '| App-type |' "$root/GLOSSARY-MAP.md"
+if grep -rn 'devcheck' "$root/skills"; then
+    echo 'Unexpected legacy devcheck reference in skills/' >&2
+    exit 1
+fi
