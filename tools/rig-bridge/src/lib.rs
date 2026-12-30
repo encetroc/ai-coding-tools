@@ -2,9 +2,9 @@
 //!
 //! - [`core`]: Stack-agnostic protocol 1 transport, framing, authentication,
 //!   standard types, and handler dispatch (always enabled, zero GUI dependencies).
-//! - `desktop`: Optional `desktop` (`egui`) adapter (enabled via the `desktop` Cargo feature).
+//! - `desktop_egui`: Optional `desktop-egui` (`egui`) adapter (enabled via the `desktop-egui` Cargo feature).
 
 pub mod core;
 
-#[cfg(feature = "desktop")]
-pub mod desktop;
+#[cfg(feature = "desktop-egui")]
+pub mod desktop_egui;

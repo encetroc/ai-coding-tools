@@ -12,35 +12,26 @@ A lightweight, local-first AI coding and verification toolkit for Rust monorepos
 
 ## Now
 
-### Monorepo-aware scaffolding (`rig new` & `rig add app`)
-Align the `egui` stack naming to `desktop-egui` / `rig:desktop-egui` and add two-step monorepo scaffolding to `rig`:
-- **Naming alignment:** Rename `rig-bridge`'s `desktop` feature/module to `desktop-egui` (`rig_bridge::desktop_egui`) and update skill/test references from `rig:desktop` to `rig:desktop-egui` (keeping `rig-verify`'s `--desktop` flag as the toolkit-agnostic Wayland backend).
-- **`rig new <repo_name>`:** Bootstraps an empty Rust monorepo with root workspace `Cargo.toml` (`members = []`, `[workspace.dependencies]`), `.gitignore` (ignoring `/.scratch/*/verification/` and `/target`), `AGENTS.md`, `GLOSSARY-MAP.md` (pre-seeded with the `workspace` row, `App-type: rig:workspace`), `apps/`, `.scratch/_feedback/`, and `.scratch/workspace/` with starter templates (`roadmap.md`, `GLOSSARY.md`, `inbox.md`, `issues/`, `issues/archive/`) for repo-wide work (cross-app refactors, retiring shared code, global features).
-- **`rig add app --desktop-egui <app_name>`:** Scaffolds a new `desktop-egui` app under `apps/<app_name>/` inside an existing monorepo:
-  - Adds `"apps/<app_name>"` to workspace `Cargo.toml` `members` and shares local-path `rig-bridge` (plus `eframe` / `serde_json`) via `[workspace.dependencies]` (no duplication across multiple apps).
-  - Wires `rig-bridge` (`features = ["desktop-egui"]`) and a minimal stub for app-specific custom capabilities.
-  - Registers the app in `GLOSSARY-MAP.md` with `App-type: rig:desktop-egui` and initializes `.scratch/<app_name>/` with starter templates (`roadmap.md`, `GLOSSARY.md`, `inbox.md`, `issues/`, `issues/archive/`).
+### Local visibility app (`rig-studio`)
+Build `rig-studio`, a standalone single-instance, multi-tab `rig:desktop-egui` (`egui`) app launched via `rig studio` (opening a new tab per monorepo via a peer-credential-checked Unix socket):
+- Read-write over existing Markdown, `GLOSSARY-MAP.md`, `results.json`, screenshots, and `_feedback/` files (files remain the single source of truth; no separate database).
+- Supports viewing roadmaps, inboxes, active/archived tickets, `rig-verify` verification reports/visual diffs, checking manual steps, accepting (`verify → done` + archive) or reopening tickets, and triaging agent feedback.
+- Dogfoods `rig-bridge` (`features = ["desktop-egui"]`) and `rig-verify` visual verification itself.
 
 ---
 
 ## Next
 
-### Local visibility app (`rig-studio`)
-Build `rig-studio`, a standalone single-instance, multi-tab `desktop` (`egui`) app launched via `rig studio` (opening a new tab per monorepo via a peer-credential-checked Unix socket):
-- Read-write over existing Markdown, `GLOSSARY-MAP.md`, `results.json`, screenshots, and `_feedback/` files (files remain the single source of truth; no separate database).
-- Supports viewing roadmaps, inboxes, active/archived tickets, `rig-verify` verification reports/visual diffs, checking manual steps, accepting (`verify → done` + archive) or reopening tickets, and triaging agent feedback.
-- Dogfoods `rig-bridge` (`desktop`) and `rig-verify` visual verification itself.
+### Tooling updates and migrations (`rig update` / `rig migrate`)
+- Smooth update path for `rig`, `rig-verify`, `rig-studio`, global skills, and stack profiles.
+- Backwards-compatible evidence/protocol handling and lightweight migration guidance when `AGENTS.md`, frontmatter, or protocol versions evolve.
 
 ---
 
 ## Later
 
-### Tooling updates and migrations (`rig update` / `rig migrate`)
-- Smooth update path for `rig`, `rig-verify`, `rig-studio`, global skills, and stack profiles.
-- Backwards-compatible evidence/protocol handling and lightweight migration guidance when `AGENTS.md`, frontmatter, or protocol versions evolve.
-
 ### Additional semantic stacks (as needed)
-- Add new semantic stacks (`game`, `web`, …) with blessed core libs, `rig-verify` backends, `rig-bridge` adapters, review checklists, and `rig new <stack>` templates only when actively building in those stacks.
+- Add new semantic stacks (`game`, `web`, …) with blessed core libs, `rig-verify` backends, `rig-bridge` adapters, review checklists, and `rig add app` templates only when actively building in those stacks.
 
 ---
 
@@ -62,6 +53,9 @@ Build `rig-studio`, a standalone single-instance, multi-tab `desktop` (`egui`) a
 ---
 
 ## Done
+
+### Monorepo-aware scaffolding (`rig new` & `rig add app`)
+- Completed in [04-monorepo-scaffolding-and-desktop-egui.md](issues/archive/04-monorepo-scaffolding-and-desktop-egui.md): renamed `rig-bridge`'s `desktop` feature/module to `desktop-egui` (`rig_bridge::desktop_egui`), aligned skills/docs/tests to `rig:desktop-egui` and `rig:workspace`, and implemented `rig new <repo_name>` and `rig add app --desktop-egui <app_name>` with shared `[workspace.dependencies]`, `GLOSSARY-MAP.md`, and `.scratch/` starter templates, verified end-to-end with `rig-verify start --desktop` and `bash tests/check-all.sh`.
 
 ### Lightweight monorepo workflow & `desktop` app-type
 - Completed in [03-monorepo-workflow-and-desktop-app-type.md](issues/archive/03-monorepo-workflow-and-desktop-app-type.md): updated `setup`, `ticket`, `implement`, and `review` skills plus root `GLOSSARY-MAP.md` and integration tests for minimal YAML frontmatter, `issues/archive/`, `1 ticket = 1 commit`, `inbox.md`, shared-crate hygiene in `AGENTS.md`, committable `.scratch/_feedback/`, `App-type` classification with inline `desktop` guidance/checklist, and `rig-verify` / `rig doctor` alignment.

@@ -1,4 +1,4 @@
-//! Optional `desktop` (`egui`) adapter built on [`crate::core`].
+//! Optional `desktop-egui` (`egui`) adapter built on [`crate::core`].
 //!
 //! Tracks widget bounds, visibility, enabled/focused state, occlusion, window
 //! metadata, and monotonic activation `revision`, while queuing mutating

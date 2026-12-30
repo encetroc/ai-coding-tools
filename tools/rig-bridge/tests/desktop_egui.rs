@@ -1,7 +1,7 @@
-#![cfg(feature = "desktop")]
+#![cfg(feature = "desktop-egui")]
 
 use rig_bridge::core::RendererInfo;
-use rig_bridge::desktop::{EguiBridge, MutationRequest};
+use rig_bridge::desktop_egui::{EguiBridge, MutationRequest};
 use serde_json::{json, Value};
 use std::io::{BufRead, BufReader, Write};
 use std::os::unix::net::UnixStream;

@@ -2,11 +2,11 @@
 name = "rig-bridge"
 version = "0.1.0"
 edition = "2021"
-description = "App-side verification server library for rig-verify semantic protocol 1 (core + optional desktop adapter)"
+description = "App-side verification server library for rig-verify semantic protocol 1 (core + optional desktop-egui adapter)"
 
 [features]
 default = []
-desktop = ["dep:egui"]
+desktop-egui = ["dep:egui"]
 
 [dependencies]
 serde = { version = "1", features = ["derive"] }

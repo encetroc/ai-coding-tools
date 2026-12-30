@@ -31,3 +31,7 @@ if grep -rn 'devcheck' "$root/skills"; then
     echo 'Unexpected legacy devcheck reference in skills/' >&2
     exit 1
 fi
+if grep -rnE 'rig:desktop([^-[:alnum:]]|$)|features = \["desktop"\]' "$root/skills"; then
+    echo 'Unexpected legacy rig:desktop or desktop feature reference in skills/' >&2
+    exit 1
+fi

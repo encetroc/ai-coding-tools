@@ -1,3 +1,4 @@
+mod scaffold;
 mod skills;
 
 use anyhow::{Result, bail};
@@ -14,9 +15,10 @@ Usage:
   rig doctor [--desktop|--gui|--wayland|--headless] [--preview] [--json]
   rig skills -g [--replace] [--source DIR]
   rig skills -f PROJECT [--replace] [--source DIR]
+  rig new <repo_name>
+  rig add app --desktop-egui <app_name> [--rig-bridge-path DIR]
 
 Planned commands (not yet implemented):
-  rig new       Scaffold a new app in a Rust monorepo
   rig update    Update rig binaries, skills, and stack profiles
   rig migrate   Migrate workspace planning/verification files
   rig studio    Launch the rig-studio visibility app
@@ -113,7 +115,21 @@ fn main() -> ExitCode {
                 ExitCode::from(1)
             }
         },
-        "new" | "update" | "migrate" | "studio" => {
+        "new" => match scaffold::run_new(&args[1..]) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(err) => {
+                eprintln!("error: {err:#}");
+                ExitCode::from(1)
+            }
+        },
+        "add" => match scaffold::run_add(&args[1..]) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(err) => {
+                eprintln!("error: {err:#}");
+                ExitCode::from(1)
+            }
+        },
+        "update" | "migrate" | "studio" => {
             eprintln!(
                 "rig {cmd}: not yet implemented. See .scratch/ai-coding-tools/roadmap.md for planned milestones."
             );

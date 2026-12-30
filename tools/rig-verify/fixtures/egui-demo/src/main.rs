@@ -1,7 +1,7 @@
 use eframe::egui::{self, Color32, Key, Margin, RichText, Vec2};
 use eframe::glow::HasContext;
 use rig_bridge::core::RendererInfo;
-use rig_bridge::desktop::{EguiBridge, MutationRequest};
+use rig_bridge::desktop_egui::{EguiBridge, MutationRequest};
 use serde_json::Value;
 use std::env;
 

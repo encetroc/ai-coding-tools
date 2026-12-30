@@ -1,12 +1,12 @@
 # AI coding tools (`rig`)
 
-Six agent skills and the `rig` Rust verification & toolchain workspace ([rig](tools/rig/), [rig-verify](tools/rig-verify/README.md), and [rig-bridge](tools/rig-bridge/)), starting with the semantic `desktop` stack (Rust + Wayland + `egui`/`eframe`). Install skills and binaries together or independently.
+Six agent skills and the `rig` Rust verification & toolchain workspace ([rig](tools/rig/), [rig-verify](tools/rig-verify/README.md), and [rig-bridge](tools/rig-bridge/)), starting with the `rig:desktop-egui` stack (Rust + Wayland + `egui`/`eframe`). Install skills and binaries together or independently.
 
 ## Architecture (`tools/` workspace)
 
-- **`rig`** (`tools/rig/`): Toolchain utility CLI owning system diagnostics (`rig doctor`), skill installation (`rig skills`), and top-level entry points for upcoming `new`, `update`, `migrate`, and `studio` commands.
+- **`rig`** (`tools/rig/`): Toolchain utility CLI owning system diagnostics (`rig doctor`), skill installation (`rig skills`), monorepo & app scaffolding (`rig new <repo>`, `rig add app --desktop-egui <app>`), and top-level entry points for upcoming `update`, `migrate`, and `studio` commands.
 - **`rig-verify`** (`tools/rig-verify/`): Standalone Linux verification **client** CLI organized into `core` (session lifecycle, protocol 1 client, assertions, offline reports, visual diffs) and stack backends (starting with `desktop`: nested `niri` / headless `labwc`).
-- **`rig-bridge`** (`tools/rig-bridge/`): Reusable app-side verification **server** library crate organized into `core` (zero GUI dependencies, no-op unless test env vars are set) and feature-gated semantic stack adapters (starting with `--features desktop` for `egui`/`eframe`).
+- **`rig-bridge`** (`tools/rig-bridge/`): Reusable app-side verification **server** library crate organized into `core` (zero GUI dependencies, no-op unless test env vars are set) and feature-gated toolkit adapters (starting with `--features desktop-egui` for `egui`/`eframe`).
 
 ## Install for all projects
 

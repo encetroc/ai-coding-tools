@@ -15,8 +15,8 @@ echo "==> Rust workspace format, clippy, tests, examples, and egui-demo fixture"
         echo "Error: rig-bridge default features must not depend on egui/eframe" >&2
         exit 1
     fi
-    if ! cargo tree --locked -p rig-bridge --features desktop | grep -q '\begui\b'; then
-        echo "Error: rig-bridge --features desktop must depend on egui" >&2
+    if ! cargo tree --locked -p rig-bridge --features desktop-egui | grep -q '\begui\b'; then
+        echo "Error: rig-bridge --features desktop-egui must depend on egui" >&2
         exit 1
     fi
 )

@@ -12,9 +12,11 @@ Check for `rig-verify` (and `rig`) on PATH or in `~/.local/bin`. If `rig-verify 
 
 For each behavior, write a test through a public interface. Confirm the intended failure, make the smallest passing change, rerun and refactor while green. Explain any behavior that cannot be automated. For meaningful UI expose stable IDs, accessible names, roles, state and actions, including custom controls. Use the project's existing accessibility and testing conventions.
 
-When `App-type` is `rig:desktop`:
-- Use the blessed stack: Rust + Wayland + `egui`/`eframe` + `rig-bridge` (`features = ["desktop"]`).
+When `App-type` is `rig:desktop-egui`:
+- Use the blessed stack: Rust + Wayland + `egui`/`eframe` + `rig-bridge` (`features = ["desktop-egui"]`).
 - Verify GUI behavior only on a private Wayland display via `rig-verify start`, expose stable widget IDs and accessible names, capture captioned screenshots and open/inspect every image, and never touch the user's desktop.
+
+When `App-type` is `rig:workspace`, run workspace-wide checks and verify affected consumer boundaries across the monorepo.
 
 If you hit a concrete gap, bug or workaround in `rig`, `rig-verify`, `rig-bridge`, scaffolding or skills during implementation, log a brief note under `.scratch/_feedback/` (leaving it committable) without derailing the active ticket.
 

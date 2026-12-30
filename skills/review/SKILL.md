@@ -9,11 +9,13 @@ Read repository instructions and the original ticket or requested scope. Resolve
 
 Form an independent assessment before reading implementation summaries. Trace each acceptance criterion through the changed behavior, tests and available evidence. Check realistic regressions, boundary cases, data exposure and failure handling. Verify that evidence corresponds to the current changes. Inspect relevant images and visual differences when available. A passing screenshot comparison alone cannot establish behavior.
 
-When `App-type` is `rig:desktop`, also check:
+When `App-type` is `rig:desktop-egui`, also check:
 - Layout, state, focus and repaint traps (clipped or overlapping regions, stale UI state, broken keyboard/focus order, unnecessary continuous repaints).
-- Stable widget IDs, accessible names, roles, state and actions via `rig-bridge` (`features = ["desktop"]`).
+- Stable widget IDs, accessible names, roles, state and actions via `rig-bridge` (`features = ["desktop-egui"]`).
 - Wayland isolation (private display only via `rig-verify start`, never touching the user's desktop).
 - Real pointer `click` vs `invoke` discipline (`click` by ID for pointer interactions, `invoke` only for advertised actions).
+
+When `App-type` is `rig:workspace`, also check cross-app impact, shared-crate module boundaries, and that affected consumers are verified.
 
 Stay read-only. Use inspection commands only. Do not edit files, run commands that write artifacts, commit, publish, change ticket status or mark manual steps complete. Report missing checks for the implementer to run. If you observe a concrete gap, bug or workaround in `rig`, `rig-verify`, `rig-bridge`, scaffolding or skills, note it read-only in findings so the implementer or user can log it in `.scratch/_feedback/`. Skip stylistic preferences and speculative issues.
 

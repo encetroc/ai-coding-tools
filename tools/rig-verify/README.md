@@ -29,7 +29,7 @@ Use `rig-verify start --plain -- PROGRAM` for a native application or omit `--pl
 
 ## Try it
 
-Run from this directory. The generator needs only Python 3 and writes generated.txt in the working directory. The Wayland GUI fixture is a Rust `egui` app under `fixtures/egui-demo/` backed by `rig-bridge` (`features = ["desktop"]`) (build it once with `cargo build --locked --manifest-path ../Cargo.toml -p egui-demo`). Use a disposable working tree. Each line launches a new CLI process. The ticket path supplies metadata and need not exist.
+Run from this directory. The generator needs only Python 3 and writes generated.txt in the working directory. The Wayland GUI fixture is a Rust `egui` app under `fixtures/egui-demo/` backed by `rig-bridge` (`features = ["desktop-egui"]`) (build it once with `cargo build --locked --manifest-path ../Cargo.toml -p egui-demo`). Use a disposable working tree. Each line launches a new CLI process. The ticket path supplies metadata and need not exist.
 
 ```sh
 rig-verify doctor
