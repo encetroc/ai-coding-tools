@@ -16,7 +16,7 @@ A lightweight, local-first AI coding and verification toolkit for Rust monorepos
 Add `rig new desktop <app_name>` (and global semantic stack templates) to scaffold a new `desktop` app inside an existing Rust monorepo:
 - Adds the crate to workspace `Cargo.toml` `members` and shares `rig-bridge` via `[workspace.dependencies]` (no duplication across multiple `desktop` apps).
 - Wires `rig-bridge` (`features = ["desktop"]`) and a minimal stub for app-specific custom capabilities.
-- Registers the app in `GLOSSARY-MAP.md` with `App-type: desktop` and initializes `.scratch/<app>/`.
+- Registers the app in `GLOSSARY-MAP.md` with `App-type: rig:desktop` and initializes `.scratch/<app>/`.
 
 ---
 

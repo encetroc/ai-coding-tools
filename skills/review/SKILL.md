@@ -9,7 +9,7 @@ Read repository instructions and the original ticket or requested scope. Resolve
 
 Form an independent assessment before reading implementation summaries. Trace each acceptance criterion through the changed behavior, tests and available evidence. Check realistic regressions, boundary cases, data exposure and failure handling. Verify that evidence corresponds to the current changes. Inspect relevant images and visual differences when available. A passing screenshot comparison alone cannot establish behavior.
 
-When `App-type` is `desktop`, also check:
+When `App-type` is `rig:desktop`, also check:
 - Layout, state, focus and repaint traps (clipped or overlapping regions, stale UI state, broken keyboard/focus order, unnecessary continuous repaints).
 - Stable widget IDs, accessible names, roles, state and actions via `rig-bridge` (`features = ["desktop"]`).
 - Wayland isolation (private display only via `rig-verify start`, never touching the user's desktop).

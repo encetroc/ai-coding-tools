@@ -39,16 +39,16 @@ if grep -rn 'devcheck' .agents/skills/; then
     echo 'Unexpected legacy devcheck reference in skills/' >&2
     exit 1
 fi
-for term in 'App-type' 'issues/archive/' 'inbox.md' '_feedback/' '1 ticket = 1 commit' 'rig-verify' 'rig doctor'; do
+for term in 'App-type' 'issues/archive/' 'inbox.md' '_feedback/' '1 ticket = 1 commit' 'rig:desktop' 'rig-verify' 'rig doctor'; do
     grep -Fq "$term" .agents/skills/setup/SKILL.md
 done
-for term in 'App-type' 'issues/archive/' 'inbox.md' 'blocked_by' 'outcome' 'rig-verify'; do
+for term in 'App-type' 'issues/archive/' 'inbox.md' 'blocked_by' 'outcome' 'rig:desktop' 'rig-verify'; do
     grep -Fq "$term" .agents/skills/ticket/SKILL.md
 done
-for term in 'App-type' 'issues/archive/' '_feedback/' 'blocked_by' 'desktop' 'egui' 'rig-bridge' 'rig-verify'; do
+for term in 'App-type' 'issues/archive/' '_feedback/' 'blocked_by' 'rig:desktop' 'egui' 'rig-bridge' 'rig-verify'; do
     grep -Fq "$term" .agents/skills/implement/SKILL.md
 done
-for term in 'App-type' 'issues/archive/' '_feedback/' 'desktop' 'click' 'invoke'; do
+for term in 'App-type' 'issues/archive/' '_feedback/' 'rig:desktop' 'click' 'invoke'; do
     grep -Fq "$term" .agents/skills/review/SKILL.md
 done
 echo '/.scratch/*/verification/' > .gitignore
