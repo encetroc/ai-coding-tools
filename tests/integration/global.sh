@@ -16,7 +16,7 @@ reject tools --global
 reject skills -g
 test ! -e "$target/implement"
 "$root/install" skills --global --replace
-grep -qx custom "$HOME"/.local/state/ai-coding-tools/backup.*/review/SKILL.md
+grep -qx custom "$HOME"/.local/state/rig/backup.*/review/SKILL.md
 "$root/install" skills -g | grep '0 updated'
 for dir in "$root"/skills/*; do
     link=$target/${dir##*/}

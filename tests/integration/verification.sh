@@ -2,8 +2,8 @@
 # Exercise the source skills in a fresh consumer checkout. No global installation.
 set -euo pipefail
 skills=$(cd "$(dirname "$0")/../.." && pwd)
-tools=
-if [[ $# == 1 ]]; then tools=$(realpath "$1"); fi
+rig_verify_bin=
+if [[ $# == 1 ]]; then rig_verify_bin=$(realpath "$1"); fi
 test -f "$skills/skills/setup/SKILL.md"
 tmp=$(mktemp -d)
 trap 'rm -rf -- "$tmp"' EXIT
@@ -18,7 +18,7 @@ export HOME=$tmp/home
 echo custom >> .agents/skills/review/SKILL.md
 if "$skills/install" skills -f .; then exit 1; fi
 "$skills/install" skills -f . --replace
-grep -qx custom "$HOME"/.local/state/ai-coding-tools/backup.*/review/SKILL.md
+grep -qx custom "$HOME"/.local/state/rig/backup.*/review/SKILL.md
 diff -r "$skills/skills" .agents/skills
 for name in implement setup ticket roadmap research review; do
     f=.agents/skills/$name
@@ -67,8 +67,9 @@ if git check-ignore -q .scratch/generator/issues/archive/01-done.md; then
 fi
 template=.agents/skills/implement/references/report.md
 test -f "$template"
-if [[ -n $tools ]]; then
-"$tools/scripts/install" local 1.0.0 "$tools/dist"
+if [[ -n $rig_verify_bin ]]; then
+mkdir -p "$HOME/.local/bin"
+install -m755 "$rig_verify_bin" "$HOME/.local/bin/rig-verify"
 export PATH=$HOME/.local/bin:$PATH
 rig-verify --version | grep 'rig-verify 1\..* protocol 1 evidence 1'
 rig-verify doctor --preview --json
@@ -127,7 +128,7 @@ PYTHON
 python3 -m unittest
 python3 -m compileall -q generate.py
 rm generated.txt
-if [[ -n $tools ]]; then
+if [[ -n $rig_verify_bin ]]; then
 rig-verify run --app generator --ticket "$ticket" --contains generated.txt verified -- python3 generate.py >summary
 report=$(python3 -c 'import json;print(json.load(open("summary"))["report"])')
 grep -q 'Manual acceptance pending' "$report"

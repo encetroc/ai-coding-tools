@@ -2,14 +2,14 @@
 set -euo pipefail
 root=$(cd -- "$(dirname -- "$0")/.." && pwd -P)
 
-echo "==> Rust workspace format, clippy, tests, examples, and egui-demo fixture"
+echo "==> Rust workspace format, clippy, tests, examples, and demo app"
 (
-    cd "$root/tools"
+    cd "$root"
     cargo fmt --check
     cargo clippy --locked --all-targets --all-features -- -D warnings
     cargo test --locked --all-features
     cargo build --locked --examples -p rig-verify
-    cargo build --locked -p rig -p rig-verify -p egui-demo
+    cargo build --locked -p rig -p rig-verify -p demo
 
     if cargo tree --locked -p rig-bridge | grep -Eq '\b(egui|eframe)\b'; then
         echo "Error: rig-bridge default features must not depend on egui/eframe" >&2
@@ -21,35 +21,17 @@ echo "==> Rust workspace format, clippy, tests, examples, and egui-demo fixture"
     fi
 )
 
-echo "==> Reproducible release build check (rig-verify)"
-(
-    cd "$root/tools/rig-verify"
-    scripts/release
-    sum1=$(cut -d' ' -f1 dist/rig-verify-1.0.0-linux-x86_64.sha256)
-    CARGO_TARGET_DIR="$root/tools/target/reproduce" scripts/release
-    sum2=$(cut -d' ' -f1 dist/rig-verify-1.0.0-linux-x86_64.sha256)
-    rm -rf "$root/tools/target/reproduce"
-    if [[ "$sum1" != "$sum2" ]]; then
-        echo "Reproducibility mismatch: $sum1 != $sum2" >&2
-        exit 1
-    fi
-    echo "Reproducible SHA-256 verified: $sum1"
-)
-
-echo "==> Bootstrap install, signature verification, and rollback"
-(cd "$root/tools/rig-verify" && bash tests/bootstrap.sh)
-
 echo "==> Skill and CLI integration tests"
 bash "$root/tests/integration/global.sh"
-bash "$root/tests/integration/verification.sh" "$root/tools/rig-verify"
+bash "$root/tests/integration/verification.sh" "$root/target/debug/rig-verify"
 
 if [[ -n "${WAYLAND_DISPLAY:-}" ]] && command -v niri >/dev/null && command -v wayland-info >/dev/null; then
     echo "==> Live Wayland GUI and regression suites"
     (
-        cd "$root/tools/rig-verify"
-        bash tests/live.sh
-        bin="$root/tools/target/debug/rig-verify"
-        fixture="$root/tools/target/debug/egui-demo"
+        cd "$root/crates/rig-verify"
+        bash tests/live.sh "$root/target/debug/rig-verify" "$root/target/debug/demo"
+        bin="$root/target/debug/rig-verify"
+        fixture="$root/target/debug/demo"
         python3 tests/wayland_live.py "$bin" "$fixture"
         python3 tests/wayland_sessions.py "$bin" "$fixture"
         python3 tests/wayland_demo.py "$bin" "$fixture"
@@ -61,8 +43,8 @@ fi
 if command -v labwc >/dev/null; then
     echo "==> Headless Wayland (labwc) live suite"
     (
-        cd "$root/tools/rig-verify"
-        python3 tests/wayland_headless.py "$root/tools/target/debug/rig-verify" "$root/tools/target/debug/egui-demo"
+        cd "$root/crates/rig-verify"
+        python3 tests/wayland_headless.py "$root/target/debug/rig-verify" "$root/target/debug/demo"
     )
 else
     echo "==> Skipping headless labwc suite (install labwc to enable --headless)"

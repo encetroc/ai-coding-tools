@@ -1,8 +1,0 @@
-[workspace]
-resolver = "2"
-members = [
-    "rig",
-    "rig-bridge",
-    "rig-verify",
-    "rig-verify/fixtures/egui-demo",
-]

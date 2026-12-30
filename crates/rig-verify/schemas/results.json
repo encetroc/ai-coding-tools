@@ -1,0 +1,36 @@
+{
+  "$schema":"https://json-schema.org/draft/2020-12/schema",
+  "title":"rig-verify evidence v1",
+  "type":"object",
+  "required":["schema","run_id","app","ticket","started_ms","status","environment","metrics","steps","manual_acceptance","plan"],
+  "properties":{
+    "schema":{"const":1},
+    "run_id":{"type":"string"},
+    "app":{"type":"string"},
+    "ticket":{"type":"string"},
+    "revision":{"type":["string","null"]},
+    "dirty":{"type":["boolean","null"]},
+    "started_ms":{"type":"integer"},
+    "status":{"enum":["running","passed","failed"]},
+    "manual_acceptance":{"const":"pending"},
+    "environment":{"type":"object"},
+    "renderer":{"type":["string","object"]},
+    "metrics":{"type":"object","additionalProperties":{"type":"integer","minimum":0}},
+    "plan":{"type":"object","properties":{
+      "goal":{"type":"string"},
+      "criteria":{"type":"object","additionalProperties":{"type":"string"}},
+      "manual":{"type":"array","items":{"type":"string"}}
+    }},
+    "steps":{"type":"array","items":{
+      "type":"object","required":["kind","status","actual"],
+      "properties":{
+        "kind":{"type":"string"},
+        "ms":{"type":"integer"},
+        "criterion":{"type":"string"},
+        "status":{"enum":["action","inspection","passed","failed","evidence","unavailable","measurement","observation"]},
+        "image":{"type":"string"},
+        "comparison":{"type":"array","minItems":3,"maxItems":3,"items":{"type":"string"}}
+      }
+    }}
+  }
+}

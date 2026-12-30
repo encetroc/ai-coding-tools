@@ -74,14 +74,14 @@ fi
 
 if $want_tools; then
     (
-        cd "$root/tools"
+        cd "$root"
         if ! cargo build --offline --locked --release --bin rig --bin rig-verify >/dev/null 2>&1; then
             cargo fetch --locked
             cargo build --locked --release --bin rig --bin rig-verify
         fi
-        mkdir -p "$HOME/.local/bin" "$HOME/.local/state/ai-coding-tools"
-        printf '%s\n' "$root" > "$HOME/.local/state/ai-coding-tools/source"
-        target_dir=${CARGO_TARGET_DIR:-$root/tools/target}
+        mkdir -p "$HOME/.local/bin" "$HOME/.local/state/rig"
+        printf '%s\n' "$root" > "$HOME/.local/state/rig/source"
+        target_dir=${CARGO_TARGET_DIR:-$root/target}
         for bin in rig rig-verify; do
             tmp_bin=$(mktemp "$HOME/.local/bin/.${bin}.XXXXXXXX")
             install -m755 "$target_dir/release/$bin" "$tmp_bin"
@@ -100,8 +100,8 @@ if $want_skills; then
     for name in "${pending[@]}"; do
         if [[ -d $target/$name ]]; then
             if [[ -z $backup ]]; then
-                mkdir -p "$HOME/.local/state/ai-coding-tools"
-                backup=$(mktemp -d "$HOME/.local/state/ai-coding-tools/backup.XXXXXXXX")
+                mkdir -p "$HOME/.local/state/rig"
+                backup=$(mktemp -d "$HOME/.local/state/rig/backup.XXXXXXXX")
                 echo "Previous skills saved in $backup"
             fi
             mv -- "$target/$name" "$backup/"

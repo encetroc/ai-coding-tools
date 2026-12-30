@@ -2,4 +2,5 @@
 
 | Slug | App-type | Source | Planning | Glossary | Tests |
 | --- | --- | --- | --- | --- | --- |
-| ai-coding-tools | rust | `tools/`, `skills/` | `.scratch/ai-coding-tools/` | `.scratch/ai-coding-tools/GLOSSARY.md` | `bash tests/check-all.sh` |
+| workspace | rig:workspace | `crates/`, `skills/` | `.scratch/workspace/` | `.scratch/workspace/GLOSSARY.md` | `bash tests/check-all.sh` |
+| demo | rig:desktop-egui | `apps/demo/` | `.scratch/demo/` | `.scratch/demo/GLOSSARY.md` | `cargo test -p demo` |

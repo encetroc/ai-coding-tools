@@ -1,0 +1,10 @@
+# AGENTS.md — rig
+
+- For planning and ticket work, resolve the app and its `App-type` from an explicit name, ticket path, or unambiguous context. Ask if ambiguous. Use `GLOSSARY-MAP.md` to locate just that app's files (`workspace` / `rig:workspace` owns repo-wide refactors, retiring shared code, toolchain crates under `crates/`, and skills under `skills/`).
+- Default to `roadmap.md`, `GLOSSARY.md`, `inbox.md`, `issues/`, and `issues/archive/` under `.scratch/<app>/`. One local Markdown ticket per outcome with minimal YAML frontmatter (`id`, `app`, `status`, `outcome`, `blocked_by`). Use `inbox.md` for quick bug or idea capture before promoting selected items to tickets. Ignore `issues/archive/` by default unless explicitly asked.
+- Keep shared code in clean crates under `crates/` with clear module boundaries, no circular dependencies, and tests at public boundaries. Identify affected consumers from the workspace and test affected boundaries when shared code changes.
+- Keep only verification output (`/.scratch/*/verification/`) ignored under `.scratch` by default. Planning files and `.scratch/_feedback/` stay committable, so keep secrets, local absolute paths, and private log excerpts out of them.
+- Use `ready -> verify -> done`. Only the user's acceptance moves `verify` to `done`, archives the accepted ticket to `issues/archive/`, and follows the user-driven `1 ticket = 1 commit` closeout rhythm. A failed manual check reopens the same ticket as `ready`.
+- Log concrete gaps, bugs, or workarounds hit in `rig`, `rig-verify`, `rig-bridge`, scaffolding, or skills to `.scratch/_feedback/` without derailing the active ticket.
+- For `rig:desktop-egui` apps (Rust + Wayland + `egui`/`eframe` + `rig-bridge` with `features = ["desktop-egui"]`), verify on a private Wayland display via `rig-verify start` with stable widget IDs and inspected captures. Never fall back to the user's desktop. Never auto-commit or publish.
+- When developing `rig` itself, test newly built binaries from `./target/debug/` (via `bash tests/check-all.sh`) during a ticket; only promote to `~/.local/bin/` via `rig update` after the ticket is accepted and committed.

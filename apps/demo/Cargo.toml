@@ -1,0 +1,9 @@
+[package]
+name = "demo"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+rig-bridge = { workspace = true, features = ["desktop-egui"] }
+eframe.workspace = true
+serde_json.workspace = true
