@@ -4,7 +4,7 @@
 
 ## Purpose
 
-A lightweight, local-first AI coding and verification toolkit for Rust monorepos (starting with the `desktop` stack: Wayland + `egui`/`eframe`), combining a toolchain utility CLI (`rig`), a two-part verification system (`rig-verify` client + `rig-bridge` app-side server), stack-specific scaffolding and review profiles, and a local native visibility app (`rig-studio`).
+A lightweight, local-first AI coding and verification toolkit for Rust monorepos (starting with the `rig:desktop-egui` stack: Wayland + `egui`/`eframe`), combining a toolchain utility CLI (`rig`), a two-part verification system (`rig-verify` client + `rig-bridge` app-side server), app-type scaffolding and review checklists, and a local native visibility app (`rig-studio`).
 
 **Who benefits:** Solo/local developers working across multi-app Rust monorepos with AI coding agents who want fast, repeatable verification, low-ceremony planning, and continuous tooling improvement from real-world usage.
 
@@ -12,11 +12,14 @@ A lightweight, local-first AI coding and verification toolkit for Rust monorepos
 
 ## Now
 
-### Monorepo-aware app scaffolding (`rig new`)
-Add `rig new desktop <app_name>` (and global semantic stack templates) to scaffold a new `desktop` app inside an existing Rust monorepo:
-- Adds the crate to workspace `Cargo.toml` `members` and shares `rig-bridge` via `[workspace.dependencies]` (no duplication across multiple `desktop` apps).
-- Wires `rig-bridge` (`features = ["desktop"]`) and a minimal stub for app-specific custom capabilities.
-- Registers the app in `GLOSSARY-MAP.md` with `App-type: rig:desktop` and initializes `.scratch/<app>/`.
+### Monorepo-aware scaffolding (`rig new` & `rig add app`)
+Align the `egui` stack naming to `desktop-egui` / `rig:desktop-egui` and add two-step monorepo scaffolding to `rig`:
+- **Naming alignment:** Rename `rig-bridge`'s `desktop` feature/module to `desktop-egui` (`rig_bridge::desktop_egui`) and update skill/test references from `rig:desktop` to `rig:desktop-egui` (keeping `rig-verify`'s `--desktop` flag as the toolkit-agnostic Wayland backend).
+- **`rig new <repo_name>`:** Bootstraps an empty Rust monorepo with root workspace `Cargo.toml` (`members = []`, `[workspace.dependencies]`), `.gitignore` (ignoring `/.scratch/*/verification/` and `/target`), `AGENTS.md`, `GLOSSARY-MAP.md` (pre-seeded with the `workspace` row, `App-type: rig:workspace`), `apps/`, `.scratch/_feedback/`, and `.scratch/workspace/` with starter templates (`roadmap.md`, `GLOSSARY.md`, `inbox.md`, `issues/`, `issues/archive/`) for repo-wide work (cross-app refactors, retiring shared code, global features).
+- **`rig add app --desktop-egui <app_name>`:** Scaffolds a new `desktop-egui` app under `apps/<app_name>/` inside an existing monorepo:
+  - Adds `"apps/<app_name>"` to workspace `Cargo.toml` `members` and shares local-path `rig-bridge` (plus `eframe` / `serde_json`) via `[workspace.dependencies]` (no duplication across multiple apps).
+  - Wires `rig-bridge` (`features = ["desktop-egui"]`) and a minimal stub for app-specific custom capabilities.
+  - Registers the app in `GLOSSARY-MAP.md` with `App-type: rig:desktop-egui` and initializes `.scratch/<app_name>/` with starter templates (`roadmap.md`, `GLOSSARY.md`, `inbox.md`, `issues/`, `issues/archive/`).
 
 ---
 
@@ -53,8 +56,8 @@ Build `rig-studio`, a standalone single-instance, multi-tab `desktop` (`egui`) a
 
 ## Open questions
 
-- How `rig-bridge` should be consumed from external monorepos (local path, Git dependency with tags, or crates.io) when `rig new desktop <app>` adds it to `[workspace.dependencies]`.
-- Exact installation location for global stack profiles so both global and per-project skill installs behave cleanly.
+- Future distribution of `rig-bridge` for external monorepos beyond local path (Git dependency with tags vs. crates.io) when moving off local checkout paths.
+- Exact installation location for separate global stack profile files if/when a second app-type (`game`, `web`, …) is added.
 
 ---
 
