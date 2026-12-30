@@ -4,7 +4,7 @@ Six agent skills and the `rig` Rust verification & toolchain workspace ([rig](to
 
 ## Architecture (`tools/` workspace)
 
-- **`rig`** (`tools/rig/`): Toolchain utility CLI owning system diagnostics (`rig doctor`), skill installation (`rig skills`), monorepo & app scaffolding (`rig new <repo>`, `rig add app --desktop-egui <app>`), and top-level entry points for upcoming `update`, `migrate`, and `studio` commands.
+- **`rig`** (`tools/rig/`): Toolchain utility CLI owning system diagnostics (`rig doctor`), skill installation (`rig skills`), monorepo & app scaffolding (`rig new <repo>`, `rig add app --desktop-egui <app>`), local updates/migrations/cleanup (`rig update`, `rig migrate`, `rig cleanup`), and the planned `rig studio` entry point.
 - **`rig-verify`** (`tools/rig-verify/`): Standalone Linux verification **client** CLI organized into `core` (session lifecycle, protocol 1 client, assertions, offline reports, visual diffs) and stack backends (starting with `desktop`: nested `niri` / headless `labwc`).
 - **`rig-bridge`** (`tools/rig-bridge/`): Reusable app-side verification **server** library crate organized into `core` (zero GUI dependencies, no-op unless test env vars are set) and feature-gated toolkit adapters (starting with `--features desktop-egui` for `egui`/`eframe`).
 
@@ -26,7 +26,7 @@ Run `./install skills -f ../your-project` (or `rig skills -f ../your-project` on
 
 **Skills** use Bash and standard Linux file utilities (or `rig skills`). In project mode the installer copies the six directories to `PROJECT/.agents/skills/`. No Rust, Bun or network connection is needed for `./install skills`. Restart your agent session to discover the skills. These are ordinary project files that can be committed. Rerunning skips identical copies and stops on conflicts. Use `--replace` to back up differing directories under `~/.local/state/ai-coding-tools/` before replacing them. Unrelated skills stay in place.
 
-**`rig` & `rig-verify`** build from the unified `tools/` Cargo workspace using Cargo and `tools/Cargo.lock`. Use Linux x86-64 (CachyOS / Wayland with `niri` or `labwc` and `wayland-utils`) with a Rust toolchain and native build tools. The first build may download dependencies. Run as your normal user. Both binaries install once per user in `~/.local/bin` and work across projects.
+**`rig` & `rig-verify`** build directly from the unified `tools/` Cargo workspace using Cargo and `tools/Cargo.lock`, and install atomically as plain executables in `~/.local/bin` (without retaining previous versioned binaries or `.previous` symlinks). Use Linux x86-64 (CachyOS / Wayland with `niri` or `labwc` and `wayland-utils`) with a Rust toolchain and native build tools. The first build may download dependencies. Run as your normal user. Both binaries install once per user in `~/.local/bin` and work across projects.
 
 ```sh
 export PATH="$HOME/.local/bin:$PATH"
@@ -36,7 +36,9 @@ rig doctor
 rig doctor --preview
 ```
 
-`rig doctor` checks all capabilities (CLI, visible nested `niri`, headless `labwc`, GPU/Vulkan, and skill status) and prints a checklist with `pacman` commands for anything missing. Pass `--json` for machine-readable output or `--desktop` / `--wayland` / `--headless` to check a specific backend. See [rig-verify](tools/rig-verify/README.md) for private display setup, visual regression tests and reports. To update, pull changes and repeat the desired install command.
+`rig doctor` checks all capabilities (CLI, visible nested `niri`, headless `labwc`, GPU/Vulkan, and skill status) and prints a checklist with `pacman` commands for anything missing. Pass `--json` for machine-readable output or `--desktop` / `--wayland` / `--headless` to check a specific backend. See [rig-verify](tools/rig-verify/README.md) for private display setup, visual regression tests and reports.
+
+To update after pulling changes, run `rig update` from any directory (rebuilds and atomically installs `rig` and `rig-verify` from the saved checkout path and refreshes `~/.agents/skills` symlinks). Use `rig cleanup [--dry-run]` to remove legacy `devcheck*` binaries, old versioned `rig-verify-*` files / `.previous` symlinks, skill backups, and `tools/rig-verify/dist/`. Use `rig migrate [PROJECT_DIR] [--apply]` to check and mechanically update older repos (`rig:desktop` → `rig:desktop-egui`, `features = ["desktop"]` → `["desktop-egui"]`, `rig_bridge::desktop::` → `rig_bridge::desktop_egui::`, missing `.scratch/` directories, and legacy `devcheck`/`devprotocol` references).
 
 ## Verification
 

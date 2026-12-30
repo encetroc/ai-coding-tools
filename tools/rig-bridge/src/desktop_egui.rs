@@ -49,6 +49,11 @@ struct PendingReply {
     reply: SyncSender<Result<Value, String>>,
 }
 
+struct StagedReply {
+    node: Value,
+    reply: SyncSender<Result<Value, String>>,
+}
+
 #[derive(Default)]
 struct NodeSnapshot {
     order: Vec<String>,
@@ -141,12 +146,14 @@ impl Handler for BridgeTransportHandler {
 /// Bridges an `egui` application to `rig_bridge::core`.
 ///
 /// Typical per-frame lifecycle inside `eframe::App::update`:
-/// 1. [`Self::begin_frame`] — updates scale, window size, and mapped state.
+/// 1. [`Self::begin_frame`] — flushes post-present replies staged on the prior
+///    frame, then updates scale, window size, and mapped state.
 /// 2. [`Self::drain_mutations`] — executes queued protocol mutations on the UI thread.
 /// 3. Build widgets and register them with [`Self::register_window`] / [`Self::register_widget`].
-/// 4. [`Self::finish_frame`] — publishes the fresh node snapshot, answers pending
-///    mutations with updated nodes, requests repaint if mutated, and lazily binds
-///    the opt-in socket on the first frame when `DEV_CHECK_SOCKET`/`DEV_CHECK_TOKEN` are set.
+/// 4. [`Self::finish_frame`] — publishes the fresh node snapshot, stages replies
+///    for pending mutations (flushed on the next [`Self::begin_frame`] after
+///    presentation), requests repaint if mutated, and lazily binds the opt-in
+///    socket on the first frame when `DEV_CHECK_SOCKET`/`DEV_CHECK_TOKEN` are set.
 pub struct EguiBridge {
     app_id: String,
     capabilities: Vec<String>,
@@ -162,6 +169,7 @@ pub struct EguiBridge {
     rx: Receiver<PendingMutation>,
     tx: Sender<PendingMutation>,
     pending_replies: Vec<PendingReply>,
+    staged_replies: Vec<StagedReply>,
     mutated_this_frame: bool,
     auto_from_env: bool,
     env_checked: bool,
@@ -204,6 +212,7 @@ impl EguiBridge {
             rx,
             tx,
             pending_replies: Vec::new(),
+            staged_replies: Vec::new(),
             mutated_this_frame: false,
             auto_from_env: true,
             env_checked: false,
@@ -267,8 +276,12 @@ impl EguiBridge {
         next
     }
 
-    /// Starts a new UI frame, capturing window size, scale factor, and mapped state.
+    /// Starts a new UI frame, flushing any post-present replies staged on the
+    /// previous frame, and capturing window size, scale factor, and mapped state.
     pub fn begin_frame(&mut self, ctx: &egui::Context) {
+        for staged in self.staged_replies.drain(..) {
+            let _ = staged.reply.send(Ok(staged.node));
+        }
         self.mapped = true;
         self.scale = ctx.pixels_per_point();
         let screen = ctx.screen_rect();
@@ -382,11 +395,14 @@ impl EguiBridge {
         if !self.pending_replies.is_empty() {
             let snap = self.snapshot_shared.lock().unwrap();
             for pending in self.pending_replies.drain(..) {
-                let _ = pending.reply.send(Ok(snap.get(&pending.id)));
+                self.staged_replies.push(StagedReply {
+                    node: snap.get(&pending.id),
+                    reply: pending.reply,
+                });
             }
         }
 
-        if self.mutated_this_frame {
+        if self.mutated_this_frame || !self.staged_replies.is_empty() {
             ctx.request_repaint();
         }
 

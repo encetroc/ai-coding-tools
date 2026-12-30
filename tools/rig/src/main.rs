@@ -1,5 +1,8 @@
+mod cleanup;
+mod migrate;
 mod scaffold;
 mod skills;
+mod update;
 
 use anyhow::{Result, bail};
 use serde_json::json;
@@ -17,10 +20,11 @@ Usage:
   rig skills -f PROJECT [--replace] [--source DIR]
   rig new <repo_name>
   rig add app --desktop-egui <app_name> [--rig-bridge-path DIR]
+  rig update [--source DIR]
+  rig migrate [PROJECT_DIR] [--check] [--apply]
+  rig cleanup [--dry-run] [--bin-dir DIR] [--state-dir DIR] [--source DIR]
 
 Planned commands (not yet implemented):
-  rig update    Update rig binaries, skills, and stack profiles
-  rig migrate   Migrate workspace planning/verification files
   rig studio    Launch the rig-studio visibility app
 
 Options:
@@ -129,7 +133,28 @@ fn main() -> ExitCode {
                 ExitCode::from(1)
             }
         },
-        "update" | "migrate" | "studio" => {
+        "update" => match update::run_update(&args[1..]) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(err) => {
+                eprintln!("error: {err:#}");
+                ExitCode::from(1)
+            }
+        },
+        "migrate" => match migrate::run_migrate(&args[1..]) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(err) => {
+                eprintln!("error: {err:#}");
+                ExitCode::from(1)
+            }
+        },
+        "cleanup" => match cleanup::run_cleanup(&args[1..]) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(err) => {
+                eprintln!("error: {err:#}");
+                ExitCode::from(1)
+            }
+        },
+        "studio" => {
             eprintln!(
                 "rig {cmd}: not yet implemented. See .scratch/ai-coding-tools/roadmap.md for planned milestones."
             );

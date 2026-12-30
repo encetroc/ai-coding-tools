@@ -50,9 +50,23 @@ fn version_and_help() {
         "--desktop-egui",
         "update",
         "migrate",
+        "cleanup",
         "studio",
     ] {
         assert!(help_out.contains(expected), "help missing {expected}");
+    }
+
+    for (sub, needle) in [
+        ("update", "--source DIR"),
+        ("migrate", "--apply"),
+        ("cleanup", "--dry-run"),
+    ] {
+        let out = rig().args([sub, "--help"]).output().unwrap();
+        assert_ok(&out, &format!("rig {sub} --help"));
+        assert!(
+            String::from_utf8_lossy(&out.stdout).contains(needle),
+            "rig {sub} --help missing {needle}"
+        );
     }
 
     let new_help = rig().args(["new", "--help"]).output().unwrap();
@@ -105,15 +119,13 @@ fn doctor_preview_json_and_human() {
 
 #[test]
 fn planned_subcommands_fail_with_not_yet_implemented() {
-    for sub in ["update", "migrate", "studio"] {
-        let out = rig().arg(sub).output().unwrap();
-        assert!(!out.status.success(), "{sub} should fail");
-        let stderr = String::from_utf8_lossy(&out.stderr);
-        assert!(
-            stderr.to_lowercase().contains("not yet implemented"),
-            "{sub} stderr missing message: {stderr}"
-        );
-    }
+    let out = rig().arg("studio").output().unwrap();
+    assert!(!out.status.success(), "studio should fail");
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(
+        stderr.to_lowercase().contains("not yet implemented"),
+        "studio stderr missing message: {stderr}"
+    );
 }
 
 #[test]
@@ -431,6 +443,376 @@ fn skills_global_links_and_refuses_foreign_symlinks() {
         .output()
         .unwrap();
     assert!(!bad.status.success(), "expected -g -f to fail");
+
+    let _ = fs::remove_dir_all(&root);
+}
+
+#[test]
+fn cleanup_dry_run_and_actual_materializes_symlink_and_is_idempotent() {
+    let root = temp_dir("cleanup");
+    let bin_dir = root.join("bin");
+    let state_dir = root.join("state");
+    let source_dir = root.join("repo");
+    fs::create_dir_all(&bin_dir).unwrap();
+    fs::create_dir_all(state_dir.join("devcheck")).unwrap();
+    fs::create_dir_all(state_dir.join("ai-coding-tools/backup.1234")).unwrap();
+    fs::create_dir_all(source_dir.join("tools/rig-verify/dist")).unwrap();
+
+    fs::write(bin_dir.join("devcheck"), b"old devcheck").unwrap();
+    fs::write(bin_dir.join("devcheck-1.0.0-abc"), b"old devcheck ver").unwrap();
+    symlink(
+        bin_dir.join("devcheck-1.0.0-abc"),
+        bin_dir.join("devcheck.previous"),
+    )
+    .unwrap();
+    fs::write(
+        bin_dir.join("rig-verify-1.0.0-deadbeef"),
+        b"#!/bin/sh\necho rig-verify 1.0.0\n",
+    )
+    .unwrap();
+    symlink(
+        bin_dir.join("rig-verify-1.0.0-deadbeef"),
+        bin_dir.join("rig-verify"),
+    )
+    .unwrap();
+    symlink(
+        bin_dir.join("rig-verify-1.0.0-deadbeef"),
+        bin_dir.join("rig-verify.previous"),
+    )
+    .unwrap();
+    fs::write(bin_dir.join("rig"), b"plain rig").unwrap();
+    fs::write(state_dir.join("devcheck/note"), b"legacy").unwrap();
+    fs::write(state_dir.join("ai-coding-tools/backup.1234/old"), b"bak").unwrap();
+    fs::write(
+        source_dir.join("tools/rig-verify/dist/rig-verify.tar.gz"),
+        b"dist",
+    )
+    .unwrap();
+
+    // --dry-run lists everything without deleting anything.
+    let dry = rig()
+        .args([
+            "cleanup",
+            "--dry-run",
+            "--bin-dir",
+            bin_dir.to_str().unwrap(),
+            "--state-dir",
+            state_dir.to_str().unwrap(),
+            "--source",
+            source_dir.to_str().unwrap(),
+        ])
+        .output()
+        .unwrap();
+    assert_ok(&dry, "rig cleanup --dry-run");
+    let dry_out = String::from_utf8_lossy(&dry.stdout);
+    for expected in [
+        "devcheck",
+        "devcheck-1.0.0-abc",
+        "devcheck.previous",
+        "rig-verify-1.0.0-deadbeef",
+        "rig-verify.previous",
+        "backup.1234",
+        "dist",
+    ] {
+        assert!(
+            dry_out.contains(expected),
+            "dry-run missing {expected}:\n{dry_out}"
+        );
+    }
+    assert!(bin_dir.join("devcheck").exists());
+    assert!(bin_dir.join("rig-verify-1.0.0-deadbeef").exists());
+    assert!(
+        fs::symlink_metadata(bin_dir.join("rig-verify"))
+            .unwrap()
+            .file_type()
+            .is_symlink()
+    );
+    assert!(state_dir.join("ai-coding-tools/backup.1234").exists());
+    assert!(source_dir.join("tools/rig-verify/dist").exists());
+
+    // Actual cleanup deletes leftovers and materializes rig-verify as a plain file.
+    let run = rig()
+        .args([
+            "cleanup",
+            "--bin-dir",
+            bin_dir.to_str().unwrap(),
+            "--state-dir",
+            state_dir.to_str().unwrap(),
+            "--source",
+            source_dir.to_str().unwrap(),
+        ])
+        .output()
+        .unwrap();
+    assert_ok(&run, "rig cleanup");
+
+    assert!(!bin_dir.join("devcheck").exists());
+    assert!(!bin_dir.join("devcheck-1.0.0-abc").exists());
+    assert!(fs::symlink_metadata(bin_dir.join("devcheck.previous")).is_err());
+    assert!(!bin_dir.join("rig-verify-1.0.0-deadbeef").exists());
+    assert!(fs::symlink_metadata(bin_dir.join("rig-verify.previous")).is_err());
+    assert!(!state_dir.join("devcheck").exists());
+    assert!(!state_dir.join("ai-coding-tools/backup.1234").exists());
+    assert!(!source_dir.join("tools/rig-verify/dist").exists());
+
+    // rig and materialized rig-verify remain plain files with intact contents.
+    let rv_meta = fs::symlink_metadata(bin_dir.join("rig-verify")).unwrap();
+    assert!(
+        rv_meta.is_file() && !rv_meta.file_type().is_symlink(),
+        "rig-verify should be materialized as a plain file"
+    );
+    assert_eq!(
+        fs::read_to_string(bin_dir.join("rig-verify")).unwrap(),
+        "#!/bin/sh\necho rig-verify 1.0.0\n"
+    );
+    assert_eq!(
+        fs::read_to_string(bin_dir.join("rig")).unwrap(),
+        "plain rig"
+    );
+
+    // Second run is a clean no-op.
+    let second = rig()
+        .args([
+            "cleanup",
+            "--bin-dir",
+            bin_dir.to_str().unwrap(),
+            "--state-dir",
+            state_dir.to_str().unwrap(),
+            "--source",
+            source_dir.to_str().unwrap(),
+        ])
+        .output()
+        .unwrap();
+    assert_ok(&second, "rig cleanup second run");
+    let second_out = String::from_utf8_lossy(&second.stdout);
+    assert!(
+        second_out.to_lowercase().contains("nothing")
+            || second_out.to_lowercase().contains("clean"),
+        "expected no-op message: {second_out}"
+    );
+
+    let _ = fs::remove_dir_all(&root);
+}
+
+#[test]
+fn migrate_check_apply_and_idempotence() {
+    let root = temp_dir("migrate");
+    fs::create_dir_all(root.join("apps/demo/src")).unwrap();
+    fs::create_dir_all(root.join(".scratch/demo/issues")).unwrap();
+
+    let glossary_orig = "\
+# Glossary Map
+
+| Slug | App-type | Source | Planning | Glossary | Tests |
+| --- | --- | --- | --- | --- | --- |
+| workspace | rig:workspace | `.` | `.scratch/workspace/` | `.scratch/workspace/GLOSSARY.md` | `cargo test --workspace` |
+| demo | rig:desktop | `apps/demo/` | `.scratch/demo/` | `.scratch/demo/GLOSSARY.md` | `cargo test -p demo` |
+| already-new | rig:desktop-egui | `apps/new/` | `.scratch/new/` | `.scratch/new/GLOSSARY.md` | `cargo test -p new` |
+";
+    let cargo_orig = "\
+[package]
+name = \"demo\"
+version = \"0.1.0\"
+
+[dependencies]
+rig-bridge = { path = \"/tmp/rig-bridge\", features = [\"desktop\"] }
+# legacy devprotocol comment
+";
+    let main_orig = "\
+use rig_bridge::desktop::EguiBridge;
+
+fn main() {
+    let _ = rig_bridge::desktop::rect_to_bounds;
+}
+";
+    let agents_orig = "# AGENTS\nRun devcheck before handoff.\n";
+
+    fs::write(root.join("GLOSSARY-MAP.md"), glossary_orig).unwrap();
+    fs::write(root.join("apps/demo/Cargo.toml"), cargo_orig).unwrap();
+    fs::write(root.join("apps/demo/src/main.rs"), main_orig).unwrap();
+    fs::write(root.join("AGENTS.md"), agents_orig).unwrap();
+
+    // Check mode: reports all fixable + manual items without modifying anything.
+    let check = rig()
+        .args(["migrate", root.to_str().unwrap()])
+        .output()
+        .unwrap();
+    assert_ok(&check, "rig migrate (check)");
+    let check_out = String::from_utf8_lossy(&check.stdout);
+    for expected in [
+        "GLOSSARY-MAP.md",
+        "apps/demo/Cargo.toml",
+        "apps/demo/src/main.rs",
+        "AGENTS.md",
+        ".scratch/_feedback/",
+        ".scratch/demo/issues/archive/",
+        "devcheck",
+        "devprotocol",
+    ] {
+        assert!(
+            check_out.contains(expected),
+            "check output missing {expected}:\n{check_out}"
+        );
+    }
+
+    // Verify no files or dirs were modified in check mode.
+    assert_eq!(
+        fs::read_to_string(root.join("GLOSSARY-MAP.md")).unwrap(),
+        glossary_orig
+    );
+    assert_eq!(
+        fs::read_to_string(root.join("apps/demo/Cargo.toml")).unwrap(),
+        cargo_orig
+    );
+    assert_eq!(
+        fs::read_to_string(root.join("apps/demo/src/main.rs")).unwrap(),
+        main_orig
+    );
+    assert!(!root.join(".scratch/_feedback").exists());
+    assert!(!root.join(".scratch/demo/issues/archive").exists());
+
+    // Apply mode: applies mechanical fixes and still reports manual items.
+    let apply = rig()
+        .args(["migrate", root.to_str().unwrap(), "--apply"])
+        .output()
+        .unwrap();
+    assert_ok(&apply, "rig migrate --apply");
+    let apply_out = String::from_utf8_lossy(&apply.stdout);
+    assert!(
+        apply_out.contains("[applied]"),
+        "missing [applied]: {apply_out}"
+    );
+    assert!(
+        apply_out.contains("[manual]"),
+        "missing [manual]: {apply_out}"
+    );
+    assert!(
+        apply_out.contains("AGENTS.md"),
+        "missing AGENTS.md manual note: {apply_out}"
+    );
+
+    let glossary_after = fs::read_to_string(root.join("GLOSSARY-MAP.md")).unwrap();
+    assert!(glossary_after.contains("| demo | rig:desktop-egui |"));
+    assert!(glossary_after.contains("| already-new | rig:desktop-egui |"));
+    assert!(!glossary_after.contains("| rig:desktop |"));
+
+    let cargo_after = fs::read_to_string(root.join("apps/demo/Cargo.toml")).unwrap();
+    assert!(cargo_after.contains("features = [\"desktop-egui\"]"));
+    assert!(!cargo_after.contains("features = [\"desktop\"]"));
+
+    let main_after = fs::read_to_string(root.join("apps/demo/src/main.rs")).unwrap();
+    assert!(main_after.contains("rig_bridge::desktop_egui::EguiBridge"));
+    assert!(main_after.contains("rig_bridge::desktop_egui::rect_to_bounds"));
+    assert!(!main_after.contains("rig_bridge::desktop::"));
+
+    assert!(root.join(".scratch/_feedback").is_dir());
+    assert!(root.join(".scratch/demo/issues/archive").is_dir());
+
+    // Re-running check mode reports no mechanical drift.
+    let recheck = rig()
+        .args(["migrate", root.to_str().unwrap()])
+        .output()
+        .unwrap();
+    assert_ok(&recheck, "rig migrate recheck");
+    let recheck_out = String::from_utf8_lossy(&recheck.stdout);
+    assert!(
+        !recheck_out.contains("[fixable]"),
+        "expected no remaining [fixable] items:\n{recheck_out}"
+    );
+    assert!(
+        recheck_out.contains("No mechanical drift"),
+        "expected 'No mechanical drift':\n{recheck_out}"
+    );
+
+    let _ = fs::remove_dir_all(&root);
+}
+
+#[test]
+fn update_builds_installs_plain_binaries_and_refreshes_skills() {
+    let root = temp_dir("update");
+    let home = root.join("home");
+    fs::create_dir_all(home.join(".local/bin")).unwrap();
+    fs::create_dir_all(home.join(".agents/skills")).unwrap();
+
+    // Missing saved source without --source must fail clearly.
+    let missing = rig().env("HOME", &home).arg("update").output().unwrap();
+    assert!(!missing.status.success(), "expected failure without source");
+    let missing_err = String::from_utf8_lossy(&missing.stderr);
+    assert!(
+        missing_err.contains("--source") || missing_err.contains("source"),
+        "unexpected stderr: {missing_err}"
+    );
+
+    let repo_root = fs::canonicalize(Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")).unwrap();
+    let target_dir = repo_root.join("tools/target");
+
+    // Pre-seed a symlinked rig-verify and a dangling checkout skill symlink.
+    fs::write(home.join(".local/bin/old-target"), b"old").unwrap();
+    symlink(
+        home.join(".local/bin/old-target"),
+        home.join(".local/bin/rig-verify"),
+    )
+    .unwrap();
+    symlink(
+        repo_root.join("skills/nonexistent-old-skill"),
+        home.join(".agents/skills/nonexistent-old-skill"),
+    )
+    .unwrap();
+
+    let upd = rig()
+        .env("HOME", &home)
+        .env("CARGO_TARGET_DIR", &target_dir)
+        .args(["update", "--source", repo_root.to_str().unwrap()])
+        .output()
+        .unwrap();
+    assert_ok(&upd, "rig update --source");
+    let upd_out = String::from_utf8_lossy(&upd.stdout);
+    assert!(
+        upd_out.contains("rig 0.1."),
+        "missing rig version: {upd_out}"
+    );
+    assert!(
+        upd_out.contains("rig-verify 1.0."),
+        "missing rig-verify version: {upd_out}"
+    );
+    assert!(
+        upd_out.contains("1 dangling removed"),
+        "expected dangling skill removal in summary: {upd_out}"
+    );
+
+    // Both binaries are plain executables (not symlinks), and no versioned copies exist.
+    for name in ["rig", "rig-verify"] {
+        let p = home.join(".local/bin").join(name);
+        let meta = fs::symlink_metadata(&p).unwrap();
+        assert!(
+            meta.is_file() && !meta.file_type().is_symlink(),
+            "{name} should be a plain file"
+        );
+    }
+    for entry in fs::read_dir(home.join(".local/bin")).unwrap() {
+        let name = entry.unwrap().file_name().to_string_lossy().to_string();
+        assert!(
+            !name.starts_with("rig-verify-") && name != "rig-verify.previous",
+            "unexpected versioned/previous artifact: {name}"
+        );
+    }
+
+    // Saved source was written, dangling skill removed, and real skills linked.
+    let saved = fs::read_to_string(home.join(".local/state/ai-coding-tools/source")).unwrap();
+    assert_eq!(saved.trim(), repo_root.to_string_lossy());
+    assert!(
+        fs::symlink_metadata(home.join(".agents/skills/nonexistent-old-skill")).is_err(),
+        "dangling symlink should have been removed"
+    );
+    assert!(home.join(".agents/skills/implement/SKILL.md").is_file());
+
+    // Second run without --source succeeds using the saved source file.
+    let upd2 = rig()
+        .env("HOME", &home)
+        .env("CARGO_TARGET_DIR", &target_dir)
+        .arg("update")
+        .output()
+        .unwrap();
+    assert_ok(&upd2, "rig update (saved source)");
 
     let _ = fs::remove_dir_all(&root);
 }

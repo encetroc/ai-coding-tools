@@ -22,9 +22,7 @@ Build `rig-studio`, a standalone single-instance, multi-tab `rig:desktop-egui` (
 
 ## Next
 
-### Tooling updates and migrations (`rig update` / `rig migrate`)
-- Smooth update path for `rig`, `rig-verify`, `rig-studio`, global skills, and stack profiles.
-- Backwards-compatible evidence/protocol handling and lightweight migration guidance when `AGENTS.md`, frontmatter, or protocol versions evolve.
+*(Promote items from Later or new feedback as `rig-studio` progresses.)*
 
 ---
 
@@ -37,6 +35,7 @@ Build `rig-studio`, a standalone single-instance, multi-tab `rig:desktop-egui` (
 
 ## Out of scope
 
+- External distribution (crates.io publishing, Git-tag `rig-bridge` deps, or keeping previous binary versions for rollback) — toolkit is personal/local-only for now.
 - Replacing local Markdown/JSON files with a database or hosted cloud tracker.
 - Auto-committing, auto-publishing, or allowing agents to accept tickets on the user's behalf.
 - Building a full WYSIWYG Markdown editor inside `rig-studio` (structured controls + opening `$EDITOR` is preferred).
@@ -47,12 +46,14 @@ Build `rig-studio`, a standalone single-instance, multi-tab `rig:desktop-egui` (
 
 ## Open questions
 
-- Future distribution of `rig-bridge` for external monorepos beyond local path (Git dependency with tags vs. crates.io) when moving off local checkout paths.
 - Exact installation location for separate global stack profile files if/when a second app-type (`game`, `web`, …) is added.
 
 ---
 
 ## Done
+
+### Tooling updates, migration, cleanup & capture sync (`rig update` / `rig migrate` / `rig cleanup`)
+- Completed in [05-update-migrate-cleanup-and-capture-sync.md](issues/archive/05-update-migrate-cleanup-and-capture-sync.md): switched `./install tools` to direct atomic plain-executable installs for `rig` and `rig-verify`, implemented `rig update`, `rig cleanup`, and state-based idempotent `rig migrate`, fixed `EguiBridge` post-present reply deferral in `rig-bridge` to eliminate 1-frame `capture` lag after `invoke` ([01-capture-lag-after-invoke.md](../_feedback/01-capture-lag-after-invoke.md)), and verified across `bash tests/check-all.sh` and live `rig-verify start --desktop` captures.
 
 ### Monorepo-aware scaffolding (`rig new` & `rig add app`)
 - Completed in [04-monorepo-scaffolding-and-desktop-egui.md](issues/archive/04-monorepo-scaffolding-and-desktop-egui.md): renamed `rig-bridge`'s `desktop` feature/module to `desktop-egui` (`rig_bridge::desktop_egui`), aligned skills/docs/tests to `rig:desktop-egui` and `rig:workspace`, and implemented `rig new <repo_name>` and `rig add app --desktop-egui <app_name>` with shared `[workspace.dependencies]`, `GLOSSARY-MAP.md`, and `.scratch/` starter templates, verified end-to-end with `rig-verify start --desktop` and `bash tests/check-all.sh`.

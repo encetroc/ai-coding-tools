@@ -215,3 +215,94 @@ fn tracks_bounds_occlusion_revision_and_drains_ops_on_ui_thread() {
     assert_eq!(timeline, 75);
     assert!(covered);
 }
+
+#[test]
+fn defers_mutating_reply_until_next_begin_frame() {
+    let dir = TestDir::new("post-present");
+    let sock = dir.socket();
+    let token = "defer-secret";
+
+    let ctx = egui::Context::default();
+    let mut bridge = EguiBridge::new(
+        "rig.bridge.desktop.defer",
+        ["inspect", "get", "invoke"],
+        RendererInfo::new("TestGL", "opengl", "software"),
+    );
+
+    let mut count: i64 = 0;
+
+    let run_frame = |ctx: &egui::Context, bridge: &mut EguiBridge, count: &mut i64| {
+        let raw_input = egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(
+                egui::Pos2::ZERO,
+                egui::vec2(300.0, 200.0),
+            )),
+            ..Default::default()
+        };
+        let _ = ctx.run(raw_input, |ctx| {
+            bridge.begin_frame(ctx);
+            bridge.drain_mutations(|req: &MutationRequest| {
+                match (req.op.as_str(), req.id.as_str()) {
+                    ("invoke", "app.inc") => {
+                        *count += 1;
+                        Ok(())
+                    }
+                    _ => Err("unsupported".into()),
+                }
+            });
+
+            egui::CentralPanel::default().show(ctx, |ui| {
+                bridge.register_window("app", "Defer Test");
+                let btn = ui.button("Inc");
+                bridge
+                    .register_widget("app.inc", "button", "Inc", &btn)
+                    .parent("app")
+                    .actions(["invoke"])
+                    .value(*count);
+            });
+
+            bridge.finish_frame(ctx);
+        });
+    };
+
+    // Frame 1: initial layout + bind.
+    run_frame(&ctx, &mut bridge, &mut count);
+    bridge.bind(&sock, token, ctx.clone()).expect("bind bridge");
+
+    // Spawn client sending `invoke` on `app.inc`.
+    let (done_tx, done_rx) = std::sync::mpsc::channel();
+    let sock_clone = sock.clone();
+    let client = thread::spawn(move || {
+        let resp = rpc(&sock_clone, token, 1, "invoke", "app.inc", Value::Null);
+        let _ = done_tx.send(resp);
+    });
+
+    // Pump frames until the mutation is drained and applied (count == 1).
+    for _ in 0..100 {
+        if count == 1 {
+            break;
+        }
+        run_frame(&ctx, &mut bridge, &mut count);
+        if count == 0 {
+            thread::sleep(Duration::from_millis(5));
+        }
+    }
+    assert_eq!(count, 1, "mutation should have executed on the UI thread");
+
+    // Immediately after the mutating frame's finish_frame, the reply must NOT
+    // have been delivered yet (frame has not been presented).
+    assert!(
+        done_rx.recv_timeout(Duration::from_millis(40)).is_err(),
+        "invoke reply must be deferred until the next begin_frame after presentation"
+    );
+
+    // Next frame's begin_frame (post-present) must flush the staged reply.
+    run_frame(&ctx, &mut bridge, &mut count);
+    let resp = done_rx
+        .recv_timeout(Duration::from_secs(2))
+        .expect("invoke reply should arrive on next begin_frame");
+    assert_eq!(resp["result"]["id"], "app.inc");
+    assert_eq!(resp["result"]["value"], 1);
+
+    client.join().expect("client thread finished");
+}

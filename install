@@ -75,21 +75,18 @@ fi
 if $want_tools; then
     (
         cd "$root/tools"
-        if ! cargo build --offline --locked --release --bin rig >/dev/null 2>&1; then
+        if ! cargo build --offline --locked --release --bin rig --bin rig-verify >/dev/null 2>&1; then
             cargo fetch --locked
-            cargo build --locked --release --bin rig
+            cargo build --locked --release --bin rig --bin rig-verify
         fi
         mkdir -p "$HOME/.local/bin" "$HOME/.local/state/ai-coding-tools"
         printf '%s\n' "$root" > "$HOME/.local/state/ai-coding-tools/source"
         target_dir=${CARGO_TARGET_DIR:-$root/tools/target}
-        tmp_rig=$(mktemp "$HOME/.local/bin/.rig.XXXXXXXX")
-        install -m755 "$target_dir/release/rig" "$tmp_rig"
-        mv -f "$tmp_rig" "$HOME/.local/bin/rig"
-
-        cd "$root/tools/rig-verify"
-        scripts/release
-        version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml)
-        scripts/install local "$version" dist
+        for bin in rig rig-verify; do
+            tmp_bin=$(mktemp "$HOME/.local/bin/.${bin}.XXXXXXXX")
+            install -m755 "$target_dir/release/$bin" "$tmp_bin"
+            mv -f "$tmp_bin" "$HOME/.local/bin/$bin"
+        done
 
         "$HOME/.local/bin/rig" --version
         "$HOME/.local/bin/rig-verify" --version
