@@ -5,8 +5,8 @@ usage() {
     cat <<'HELP'
 ./install skills -g [--replace]                 Link skills into ~/.agents/skills
 ./install skills -f PROJECT [--replace]         Copy skills into PROJECT/.agents/skills
-./install tools                                 Build and install rig & rig-verify in ~/.local/bin
-./install all (-g | -f PROJECT) [--replace]     Install skills, rig, and rig-verify
+./install tools                                 Build and install rig, rig-verify & rig-studio in ~/.local/bin
+./install all (-g | -f PROJECT) [--replace]     Install skills, rig, rig-verify, and rig-studio
 
 -g, --global links to this checkout. Keep it in place.
 -f, --folder accepts an existing directory relative to your current directory
@@ -15,7 +15,7 @@ HELP
 }
 case ${1:-} in
     -h|--help) usage; exit 0 ;;
-    skills|tools|rig|rig-verify|all) mode=$1; shift ;;
+    skills|tools|rig|rig-verify|rig-studio|all) mode=$1; shift ;;
     *) usage >&2; exit 2 ;;
 esac
 folder=
@@ -35,7 +35,7 @@ want_skills=false
 want_tools=false
 case $mode in
     skills) want_skills=true ;;
-    tools|rig|rig-verify) want_tools=true ;;
+    tools|rig|rig-verify|rig-studio) want_tools=true ;;
     all) want_skills=true; want_tools=true ;;
 esac
 
@@ -75,14 +75,14 @@ fi
 if $want_tools; then
     (
         cd "$root"
-        if ! cargo build --offline --locked --release --bin rig --bin rig-verify >/dev/null 2>&1; then
+        if ! cargo build --offline --locked --release --bin rig --bin rig-verify --bin rig-studio >/dev/null 2>&1; then
             cargo fetch --locked
-            cargo build --locked --release --bin rig --bin rig-verify
+            cargo build --locked --release --bin rig --bin rig-verify --bin rig-studio
         fi
         mkdir -p "$HOME/.local/bin" "$HOME/.local/state/rig"
         printf '%s\n' "$root" > "$HOME/.local/state/rig/source"
         target_dir=${CARGO_TARGET_DIR:-$root/target}
-        for bin in rig rig-verify; do
+        for bin in rig rig-verify rig-studio; do
             tmp_bin=$(mktemp "$HOME/.local/bin/.${bin}.XXXXXXXX")
             install -m755 "$target_dir/release/$bin" "$tmp_bin"
             mv -f "$tmp_bin" "$HOME/.local/bin/$bin"
@@ -90,7 +90,8 @@ if $want_tools; then
 
         "$HOME/.local/bin/rig" --version
         "$HOME/.local/bin/rig-verify" --version
-        echo 'Installed rig and rig-verify in ~/.local/bin. Include that directory in PATH.'
+        "$HOME/.local/bin/rig-studio" --version
+        echo 'Installed rig, rig-verify, and rig-studio in ~/.local/bin. Include that directory in PATH.'
     )
 fi
 

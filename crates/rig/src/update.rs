@@ -9,12 +9,12 @@ use std::process::Command;
 fn print_update_help() {
     println!(
         "\
-rig update · rebuild and install rig & rig-verify from the local checkout
+rig update · rebuild and install rig, rig-verify & rig-studio from the local checkout
   rig update [--source DIR]
 
 Resolves the rig checkout from --source DIR or
-~/.local/state/rig/source, rebuilds rig and rig-verify in release
-mode, atomically installs both as plain executables into ~/.local/bin, updates
+~/.local/state/rig/source, rebuilds rig, rig-verify, and rig-studio in release
+mode, atomically installs all three as plain executables into ~/.local/bin, updates
 the saved source path, and refreshes global skill symlinks in ~/.agents/skills.
 
 Options:
@@ -96,6 +96,8 @@ fn build_binaries(checkout: &Path) -> Result<PathBuf> {
             "rig",
             "--bin",
             "rig-verify",
+            "--bin",
+            "rig-studio",
         ])
         .output()
         .context("run cargo build --offline")?;
@@ -118,12 +120,14 @@ fn build_binaries(checkout: &Path) -> Result<PathBuf> {
                 "rig",
                 "--bin",
                 "rig-verify",
+                "--bin",
+                "rig-studio",
             ])
             .status()
             .context("run cargo build --locked --release")?;
         ensure!(
             online.success(),
-            "cargo build --locked --release --bin rig --bin rig-verify failed"
+            "cargo build --locked --release --bin rig --bin rig-verify --bin rig-studio failed"
         );
     }
 
@@ -133,7 +137,9 @@ fn build_binaries(checkout: &Path) -> Result<PathBuf> {
     };
     let release_dir = target_dir.join("release");
     ensure!(
-        release_dir.join("rig").is_file() && release_dir.join("rig-verify").is_file(),
+        release_dir.join("rig").is_file()
+            && release_dir.join("rig-verify").is_file()
+            && release_dir.join("rig-studio").is_file(),
         "Expected built binaries in {}",
         release_dir.display()
     );
@@ -329,6 +335,7 @@ pub fn run_update(args: &[String]) -> Result<()> {
 
     let rig_dst = atomic_install_bin(&release_dir.join("rig"), &bin_dir, "rig")?;
     let rv_dst = atomic_install_bin(&release_dir.join("rig-verify"), &bin_dir, "rig-verify")?;
+    let rs_dst = atomic_install_bin(&release_dir.join("rig-studio"), &bin_dir, "rig-studio")?;
 
     fs::write(
         state_dir.join("source"),
@@ -340,6 +347,7 @@ pub fn run_update(args: &[String]) -> Result<()> {
     println!("Updated from {}", checkout.display());
     println!("  {} ({})", binary_version(&rig_dst), rig_dst.display());
     println!("  {} ({})", binary_version(&rv_dst), rv_dst.display());
+    println!("  {} ({})", binary_version(&rs_dst), rs_dst.display());
     println!(
         "  Skills: {} linked ({} added, {} updated, {} unchanged, {} dangling removed)",
         skills.total, skills.added, skills.updated, skills.kept, skills.removed_dangling

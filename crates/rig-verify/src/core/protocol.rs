@@ -104,7 +104,9 @@ impl Run {
             loop {
                 self.running()?;
                 let v = self.rpc("get", id, V::Null)?;
-                if v["revision"].as_u64().is_some_and(|r| r > revision) {
+                if v["revision"].as_u64().is_some_and(|r| r > revision)
+                    || v["state"].as_str() == Some("absent")
+                {
                     return Ok(v);
                 }
                 ensure!(t.elapsed() < limit, "click had no observable effect");

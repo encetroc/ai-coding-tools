@@ -9,7 +9,7 @@ echo "==> Rust workspace format, clippy, tests, examples, and demo app"
     cargo clippy --locked --all-targets --all-features -- -D warnings
     cargo test --locked --all-features
     cargo build --locked --examples -p rig-verify
-    cargo build --locked -p rig -p rig-verify -p demo
+    cargo build --locked -p rig -p rig-verify -p demo -p rig-studio
 
     if cargo tree --locked -p rig-bridge | grep -Eq '\b(egui|eframe)\b'; then
         echo "Error: rig-bridge default features must not depend on egui/eframe" >&2

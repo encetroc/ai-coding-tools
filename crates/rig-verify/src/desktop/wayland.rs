@@ -830,6 +830,7 @@ impl Nested {
                 "hotkey-overlay { skip-at-startup; }\n",
                 "layout {\n",
                 "    gaps 0\n",
+                "    default-column-width { proportion 1.0; }\n",
                 "    border { off; }\n",
                 "    focus-ring { off; }\n",
                 "}\n",

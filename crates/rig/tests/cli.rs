@@ -779,12 +779,16 @@ fn update_builds_installs_plain_binaries_and_refreshes_skills() {
         "missing rig-verify version: {upd_out}"
     );
     assert!(
+        upd_out.contains("rig-studio 0.1."),
+        "missing rig-studio version: {upd_out}"
+    );
+    assert!(
         upd_out.contains("1 dangling removed"),
         "expected dangling skill removal in summary: {upd_out}"
     );
 
-    // Both binaries are plain executables (not symlinks), and no versioned copies exist.
-    for name in ["rig", "rig-verify"] {
+    // All three binaries are plain executables (not symlinks), and no versioned copies exist.
+    for name in ["rig", "rig-verify", "rig-studio"] {
         let p = home.join(".local/bin").join(name);
         let meta = fs::symlink_metadata(&p).unwrap();
         assert!(

@@ -5,6 +5,7 @@ members = [
     "crates/rig-bridge",
     "crates/rig-verify",
     "apps/demo",
+    "apps/rig-studio",
 ]
 
 [workspace.dependencies]
